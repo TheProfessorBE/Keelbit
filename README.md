@@ -1,6 +1,6 @@
 # Keelbit
 
-**A pocket-sized AIS receiver built from a LoRa module and a XIAO.** Pick one marine AIS channel, decode the bursts on the microcontroller and send standard `!AIVDM` sentences to [AIS-catcher](https://github.com/jvde-github/AIS-catcher) over Wi-Fi or USB.
+**Keelbit runs the complete AIS frame decoder on the ESP32-C3 and sends the results over Wi-Fi.** A low-cost XL1278-SMT radio demodulates one VHF channel. The XIAO ESP32C3 recovers the bits, checks the frame checksum and emits standard `!AIVDM` sentences over UDP or USB. You can receive these with [AIS-catcher](https://github.com/jvde-github/AIS-catcher) or another NMEA application.
 
 [Build guide](hardware) · [Shop for parts](docs/parts.md) · [Firmware](docs/firmware.md) · [Results](docs/results.md) · [Gerbers](hardware/fab/Keelbit-A2-JLCPCB.zip) · [Print the case](enclosure)
 
@@ -16,9 +16,9 @@
 
 **88 messages on A and 45 on B** in separate ten-minute recordings on the Scheldt. We checked every payload by replaying the recorded bits. The two maps use the same scale.
 
-![Ten minutes per channel on the Scheldt. Keelbit received 88 messages on A and 45 on B. The local station counted 370 on A and 322 on B.](docs/reception.png)
+![Ten minutes per channel on the Scheldt. Keelbit received 88 messages on A and 45 on B. The RTL-SDR and AIS-catcher station counted 370 on A and 322 on B.](docs/reception.png)
 
-A separate AIS-catcher installation counted **370 on A** during the A run and **322 on B** during the B run. The bars compare the same channel in each window. The shaded reference areas include both channels. Antennas, locations and traffic differed, so these counts cannot predict sensitivity or range.
+Our reference station used an **RTL-SDR USB dongle** to capture the radio signal and **AIS-catcher** on a computer to decode it. That station counted **370 on A** during the A run and **322 on B** during the B run. The bars compare the same channel in each window. The shaded reference areas include both channels. Antennas, locations and traffic differed, so these counts cannot predict sensitivity or range.
 
 A later [external antenna test](docs/results.md#wire-and-external-antenna) heard six vessels reporting positions, up from four with the wire. The two runs had almost the same total count. Twenty of the 82 reports on the external antenna came from one shore station.
 
@@ -43,6 +43,8 @@ The low-cost version uses the XIAO's USB-C connector for power and a piece of wi
 Use the **standard headerless XIAO ESP32C3** and check the XL1278-SMT pad layout before ordering. The prototype radio carries **both 433M and 169M labels**. It was sold as 433 MHz. Its RF matching remains unverified. [Check the radio variant](docs/parts.md#which-radio-variant) before buying. Budget [about 0.5 W at USB](hardware#estimated-usb-power) for continuous Wi-Fi operation pending measurement.
 
 ## How it works
+
+**Keelbit needs no RTL-SDR or host computer for AIS frame decoding.** The computer or phone receiving the sentences can display positions, log traffic or forward messages. The optional offline tools are for development.
 
 The trick is the SX1278's continuous FSK mode. The radio demodulates the signal and exposes a stream of high and low levels on DIO2. The XIAO samples it eight times per bit and checks the frame before outputting a message.
 

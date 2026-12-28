@@ -4,7 +4,9 @@
 
 ## Ten minutes per channel with an indoor wire
 
-The XIAO RP2040 bench receiver used one XL1278-SMT radio and a 45 cm indoor wire. We let automatic tuning settle on each channel, held that correction and recorded 46,080,000 DIO2 levels over USB in each ten-minute window. Both recordings completed without sample gaps. A separate local AIS-catcher installation received both channels throughout each trial.
+The XIAO RP2040 bench receiver used one XL1278-SMT radio and a 45 cm indoor wire. We let automatic tuning settle on each channel, held that correction and recorded 46,080,000 DIO2 levels over USB in each ten-minute window. Both recordings completed without sample gaps. The reference station used an **RTL-SDR USB dongle** and **AIS-catcher running on a computer** to receive both channels throughout each trial. The dongle supplied RF samples to the software decoder.
+
+Keelbit performs the AIS frame decoding on the microcontroller. The XL1278 supplies demodulated levels, and the microcontroller produces complete NMEA sentences. Both the RP2040 and ESP32-C3 builds include that decoder. All on-air results here use the RP2040. In the [input tests](#ais-catcher-input-tests), AIS-catcher instead consumed Keelbit's NMEA output.
 
 ![Side-by-side channel A and channel B reception maps showing the same part of the Scheldt and per-minute message counts](reception.png)
 
@@ -37,7 +39,7 @@ River geometry © [OpenStreetMap contributors](https://www.openstreetmap.org/cop
 
 ![Cumulative channel A counts over 537 seconds each. The 45 cm wire yielded 80 reports and the external AIS antenna 82, including 20 from one base station.](antennas.png)
 
-We compared the first **537 seconds** of two channel A recordings on the wired RP2040. The wire window is part of the ten-minute A recording above. For the later trial we moved the existing AIS antenna from the reference receiver to the XL1278 via an SMA cable. The reference was therefore unavailable. The trial ended before a channel B measurement. [Download the comparison](antennas.csv).
+We compared the first **537 seconds** of two channel A recordings on the wired RP2040. The wire window is part of the ten-minute A recording above. For the later trial we moved the existing AIS antenna from the reference RTL-SDR to the XL1278 via an SMA cable. The reference was therefore unavailable. The trial ended before a channel B measurement. [Download the comparison](antennas.csv).
 
 | Live result | 45 cm indoor wire | External AIS antenna |
 |---|---:|---:|
