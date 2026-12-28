@@ -2,15 +2,15 @@
 
 **A pocket-sized AIS receiver built from a LoRa module and a XIAO.** Pick one marine AIS channel, decode the bursts on the microcontroller and send standard `!AIVDM` sentences to [AIS-catcher](https://github.com/jvde-github/AIS-catcher) over Wi-Fi or USB.
 
-[Build guide](hardware) · [Shop for parts](docs/parts.md) · [Firmware](docs/firmware.md) · [Results](docs/results.md) · [Gerbers](hardware/fab/Keelbit-A1-JLCPCB.zip) · [Print the case](enclosure)
+[Build guide](hardware) · [Shop for parts](docs/parts.md) · [Firmware](docs/firmware.md) · [Results](docs/results.md) · [Gerbers](hardware/fab/Keelbit-A2-JLCPCB.zip) · [Print the case](enclosure)
 
-![Keelbit A1 CAD render showing the closed case next to the populated board in its base](docs/case-pair.png)
+![Keelbit A2 CAD render showing the closed case next to the populated board in its base](docs/case-pair.png)
 
-*The proposed Wi-Fi build, rendered from the KiCad board and printable case. The separate Wi-Fi antenna and cable are omitted.*
+*The A2 Wi-Fi build has a right-angle SMA jack opposite USB-C. This render uses the KiCad board and printable case. The separate Wi-Fi antenna and cable are omitted.*
 
 > **What works today**
 >
-> A wired XIAO RP2040, an XL1278-SMT and a 45 cm indoor wire decoded live AIS on both channels, one at a time. The XIAO ESP32C3 firmware compiles. The Wi-Fi link, A1 PCB and enclosure still need a physical build and test. Keelbit misses traffic. Use it for experiments only, never for navigation or collision avoidance.
+> A wired XIAO RP2040, an XL1278-SMT and a 45 cm indoor wire decoded live AIS on both channels, one at a time. The XIAO ESP32C3 firmware compiles. The Wi-Fi link, A2 PCB and enclosure still need a physical build and test. Keelbit misses traffic. Use it for experiments only, never for navigation or collision avoidance.
 
 ## What can a 45 cm wire hear?
 
@@ -22,16 +22,16 @@ The bar chart compares **channel A only**. The reference map includes both chann
 
 ## A parts target under €15
 
-The low-cost version uses the XIAO's USB-C connector for power and a piece of wire for VHF. The radio and controller were listed together for **€10.36** on AliExpress. With a €1 PCB share and €0.30 allowance for passives and wire, the estimate is **€11.66 per receiver**. Shipping, cable, optional SMA jack and case are extra. The [shopping guide](docs/parts.md) includes the exact variants, European suppliers and Amazon links for Belgium, Germany, France, Spain and the US.
+The low-cost version uses the XIAO's USB-C connector for power and a piece of wire for VHF. The radio and controller were listed together for **€10.36** on AliExpress. With a €1 PCB share and €0.30 allowance for passives and wire, the estimate is **€11.66 per receiver**. Shipping, cable, optional right-angle SMA jack and case are extra. The [shopping guide](docs/parts.md) includes the exact variants, European suppliers and Amazon links for Belgium, Germany, France, Spain and the US.
 
 ![KiCad render of the 58 by 36 millimetre green PCB with the XIAO, XL1278-SMT and optional SMA jack](docs/board.png)
 
 | Get started | Files |
 |---|---|
 | Check your modules | [Print at 100%](docs/fit-check.pdf) · [Pinout](hardware#check-the-modules-first) · [Bill of materials](hardware/BOM.csv) |
-| Order a bare two-layer board | [Download A1 Gerbers and drills](https://github.com/TheProfessorBE/Keelbit/raw/refs/heads/main/hardware/fab/Keelbit-A1-JLCPCB.zip) · [JLCPCB settings](hardware#order-a-prototype) |
+| Order a bare two-layer board | [Download A2 Gerbers and drills](https://github.com/TheProfessorBE/Keelbit/raw/refs/heads/main/hardware/fab/Keelbit-A2-JLCPCB.zip) · [JLCPCB settings](hardware#order-a-prototype) |
 | Edit the design | [KiCad project](hardware/Keelbit.kicad_pro) · [Schematic PDF](docs/schematic.pdf) · [Board layout](hardware/Keelbit.kicad_pcb) |
-| Print a case | [Base](enclosure/base.stl) · [Wire lid](enclosure/lid-wire.stl) · [SMA lid](enclosure/lid-sma.stl) · [STEP files and exploded view](enclosure) |
+| Print a case | [Base](enclosure/base.stl) · [Wire lid](enclosure/lid-wire.stl) · [Right-angle SMA lid](enclosure/lid-sma.stl) · [STEP files and exploded view](enclosure) |
 | Flash the controller | [ESP32C3 Wi-Fi](firmware/Keelbit) · [RP2040 USB](firmware/KeelbitRP2040) · [Build and setup](docs/firmware.md) |
 
 Use the **standard headerless XIAO ESP32C3** and check the XL1278-SMT pad layout before ordering. The radio in the prototype was sold for 433 MHz. Other modules with the same chip can have very different matching networks and footprints. The short VHF feed and ground vias on the carrier cannot fix a poorly matched radio.

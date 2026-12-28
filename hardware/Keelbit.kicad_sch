@@ -1,5 +1,5 @@
 (kicad_sch (version 20231120) (generator "eeschema") (uuid "50a282f9-d53d-5cfe-938e-866c3fd1da49")
-(paper "A4") (title_block (title "Keelbit   /   AIS to Wi-Fi") (date "2026-12-28") (rev "A1") (company "Open hardware   /   TheProfessorBE/Keelbit") (comment 1 "CERN-OHL-P-2.0   |   Prototype   |   Receive only"))
+(paper "A4") (title_block (title "Keelbit   /   AIS to Wi-Fi") (date "2026-12-28") (rev "A2") (company "Open hardware   /   TheProfessorBE/Keelbit") (comment 1 "CERN-OHL-P-2.0   |   Prototype   |   Receive only"))
 (lib_symbols
 (symbol "Keelbit:XIAO_ESP32C3"
 (pin_names (offset 1.016))
@@ -58,7 +58,7 @@
 (exclude_from_sim no) (in_bom yes) (on_board yes)
 (property "Reference" "J" (at 0 12.7 0) (effects (font (size 1.27 1.27))))
 (property "Value" "Antenna" (at 0 10.16 0) (effects (font (size 1.27 1.27))))
-(property "Footprint" "Keelbit:SMA_Straight" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+(property "Footprint" "Keelbit:SMA_RightAngle" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
 (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
 (symbol "Antenna_0_1"
 (rectangle (start -10.16 7.62) (end 10.16 -7.62) (stroke (width 0.254) (type default)) (fill (type background)))
@@ -139,8 +139,8 @@
 (instances (project "Keelbit" (path "/50a282f9-d53d-5cfe-938e-866c3fd1da49" (reference "U2") (unit 1)))))
 (symbol (lib_id "Keelbit:Antenna") (at 240.03 64.77 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "5efd1e3e-9e67-55bc-91a0-afb831954ab7")
 (property "Reference" "J1" (at 240.03 52.07 0) (effects (font (size 1.27 1.27))))
-(property "Value" "SMA / wire" (at 240.03 54.61 0) (effects (font (size 1.27 1.27))))
-(property "Footprint" "Keelbit:SMA_Straight" (at 240.03 64.77 0) (effects (font (size 1.27 1.27)) (hide yes)))
+(property "Value" "SMA 90 / wire" (at 240.03 54.61 0) (effects (font (size 1.27 1.27))))
+(property "Footprint" "Keelbit:SMA_RightAngle" (at 240.03 64.77 0) (effects (font (size 1.27 1.27)) (hide yes)))
 (property "Datasheet" "" (at 240.03 64.77 0) (effects (font (size 1.27 1.27)) (hide yes)))
 (pin "1" (uuid "a8ddd089-a1c3-5543-bdb5-b04e014313d2"))
 (pin "2" (uuid "ad2d5eb0-a049-5b6d-92a9-69214b46fdf7"))
@@ -218,7 +218,7 @@
 (text "03    162 MHz antenna" (exclude_from_sim no) (at 217 30 0) (effects (font (size 1.8 1.8) (bold yes)) (justify left)) (uuid "3eb3b960-4382-5cc3-9c19-85ea7b9b3895"))
 (text "Use only the XIAO USB-C connector. The module supplies 3.3 V." (exclude_from_sim no) (at 24 38 0) (effects (font (size 1.28 1.28)) (justify left)) (uuid "ecd2b80d-7202-5114-bdc8-1c0219857dc6"))
 (text "DIO2 carries raw levels at 9,600 bit/s." (exclude_from_sim no) (at 132 38 0) (effects (font (size 1.28 1.28)) (justify left)) (uuid "a0398ddb-94e1-5278-8ba3-9c8306d5b706"))
-(text "Fit SMA or a 45-46 cm wire." (exclude_from_sim no) (at 217 38 0) (effects (font (size 1.28 1.28)) (justify left)) (uuid "79b27f42-fb39-51e5-8c9f-bbbbbda8c315"))
+(text "Fit right-angle SMA or 45-46 cm wire." (exclude_from_sim no) (at 217 38 0) (effects (font (size 1.28 1.28)) (justify left)) (uuid "79b27f42-fb39-51e5-8c9f-bbbbbda8c315"))
 (text "J1 center = VHF. Outer holes = GND." (exclude_from_sim no) (at 207 85 0) (effects (font (size 1.35 1.35)) (justify left)) (uuid "b6a513bc-b077-5a10-818c-a3dc003c2cd3"))
 (text "Route above uninterrupted ground." (exclude_from_sim no) (at 207 91 0) (effects (font (size 1.35 1.35)) (justify left)) (uuid "0a2d702a-7f07-528f-8b5b-06fc485e9020"))
 (text "Keep the Wi-Fi antenna separate." (exclude_from_sim no) (at 207 97 0) (effects (font (size 1.35 1.35)) (justify left)) (uuid "e17188a3-6db8-525d-af26-efba7fb66839"))

@@ -45,7 +45,7 @@ class TestFabrication(unittest.TestCase):
                     vol6 += sum(a[i]*(b[(i+1)%3]*c[(i+2)%3] - b[(i+2)%3]*c[(i+1)%3]) for i in range(3))
                 self.assertTrue(all(u != v and k == 1 and edges[v,u] == 1 for (u,v),k in edges.items()))
                 self.assertAlmostEqual(vol6/6, spec[part]['volume_mm3'], delta=0.11)
-                for i, size in enumerate((62.7,40.7,14.4 if part == 'base' else 8.62)):
+                for i, size in enumerate((62.7,40.7,{'base':14.4, 'lid-sma':15.02, 'lid-wire':8.62}[part])):
                     self.assertAlmostEqual(min(a[i] for a,b in edges), 0, places=4)
                     self.assertAlmostEqual(max(a[i] for a,b in edges), size, places=4)
 

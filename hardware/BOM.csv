@@ -4,10 +4,11 @@ U2,1,XL1278-SMT SX1278,12 control pads at 1.27 mm pitch plus RF pair,All,Check p
 C1,1,100 nF 10 V or higher X7R,0805 imperial 2012 metric,All,Place nearest U2 pin 5
 C2,1,10 uF 10 V or higher X5R or X7R,0805 imperial 2012 metric,All,Local supply reservoir
 R1,1,10 kohm 1 percent,0805 imperial 2012 metric,All,NSS pull-up
-PCB,1,Keelbit A1,58 x 36 mm 2-layer 1.6 mm FR4,All,Order bare board from the Gerber ZIP
-J1,1,45-46 cm insulated wire,Stripped end fits 1.5 mm hole,Wire option,Fit to centre pad instead of socket
-J1,1,50 ohm SMA female straight vertical through-hole,5.08 mm square ground pins,SMA option,Standard polarity. Check dimensions. Use a separate 162 MHz receive antenna
+PCB,1,Keelbit A2,58 x 36 mm 2-layer 1.6 mm FR4,All,Order bare board from the Gerber ZIP
+J1,1,45-46 cm insulated wire,Stripped end fits 1.40 mm hole,Wire option,Fit to centre pad instead of socket
+J1,1,50 ohm standard SMA female right-angle through-hole,BWSMA-KWE-Z001 / LCSC C496551,SMA option,5.10 mm square. Five 1.40 mm holes. Barrel faces right. Use a separate 162 MHz receive antenna
 Base,1,Printed shell,base.stl,Enclosed,Print one
 Lid,1,Printed cover,lid-wire.stl or lid-sma.stl,Enclosed,Choose to suit J1
-H1-H4,4,2.5 x 12 mm thread-forming screws for plastic,Low head diameter under 5.4 mm,Enclosed,Check pilot and head size on a test print
+H1-H4,4,2.5 x 12 mm thread-forming screws for plastic,Low head diameter under 5.4 mm,Wire lid,Check pilot and head size on a test print
+H1-H4,4,2.5 x 18 mm thread-forming screws for plastic,Low head diameter under 5.4 mm,SMA lid,Check pilot and head size on a test print
 USB,1,USB-C data cable and 5 V USB supply,Via U1,All,Often reusable

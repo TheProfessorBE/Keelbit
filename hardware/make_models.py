@@ -119,15 +119,25 @@ def radio():
     m.add(cyl(-6.34,7.02,z+.01,.23,.03),'text')
     m.write()
 def sma():
+    # BAT BWSMA-KWE-Z001. Centre post is the origin and axis faces +X.
+    # Overall 14.5 long, 9.5 high above PCB. Threads represented by rings.
     m=Model('SMA')
-    for x in (-2.54,2.54):
-        for y in (-2.54,2.54):m.add(box(x,y,-3.85,1.00,1.0,4,.09),'gold')
-    m.add(cyl(0,0,-3.85,.56,4.5),'gold')
-    m.add(box(0,0,.1,6.35,6.35,1.5,.27),'gold')
-    m.add(ring(0,0,1.6,2.83,2.05,8.06),'gold')
-    for j in range(7):m.add(ring(0,0,3.1+j*.79,3.13,2.82,.46).edges('>Z or <Z').fillet(.08),'gold')
-    m.add(ring(0,0,1.55,2.04,.58,7.88),'ivory')
-    m.add(ring(0,0,1.45,.58,.38,7.85),'gold')
+    for x in (-2.55,2.55):
+        for y in (-2.55,2.55):m.add(box(x,y,-3.50,.90,.90,4.35,.055),'gold')
+    m.add(cyl(0,0,-3.5,.45,4.35),'gold')
+    m.add(box(0,0,0,6,6,.96,.14).cut(cyl(0,0,-.1,2.05,1.3)),'gold')
+    m.add(ring(0,0,.1,2.04,.46,.86),'ivory')
+    m.add(box(0,0,.96,6,6,1.3,.22),'gold')
+    m.add(cyl(0,0,2.26,2.48,1.22),'gold')
+    m.add(box(0,0,3.35,6,6,6.15,.22).edges('>Z or <Z').fillet(.15),'gold')
+    def axis(p,x):
+        return p.rotate((0,0,0),(0,1,0),90).translate((x,0,6.4))
+    m.add(axis(ring(0,0,0,2.62,2.04,8.5),3),'gold')
+    for j in range(6):
+        ridge=ring(0,0,0,3.10,2.615,.53).edges('>Z or <Z').fillet(.10)
+        m.add(axis(ridge,6.65+.70*j),'gold')
+    m.add(axis(ring(0,0,0,2.035,.59,8.36),3),'ivory')
+    m.add(axis(ring(0,0,0,.58,.38,8.33),3),'gold')
     m.write()
 def passive(name):
     m=Model(name)

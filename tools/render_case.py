@@ -58,6 +58,9 @@ def material(name, color, rough=.42, metal=0, grain=False):
 body = material('Marine blue', (.012, .035, .063), .39, 0, True)
 top = material('Pacific teal', (.007, .071, .096), .55, 0, True)
 letter = material('Paint in grooves', (.98, .986, .955), .48)
+paint = letter.node_tree.nodes.get('Principled BSDF')
+paint.inputs['Emission Color'].default_value = (.86, .95, .96, 1)
+paint.inputs['Emission Strength'].default_value = .38
 steel = material('Stainless',(.47, .54, .58),.26,.9)
 socket = material('Socket shadow', (.018, .027, .041), .4, .55)
 ground = material('Studio', (.66,.727,.773), .8)
@@ -117,7 +120,7 @@ def populate(dx, dy, dz):
     vertices = [ob.matrix_world @ Vector(v) for ob in objects if ob.type=='MESH' for v in ob.bound_box]
     bounds = [(min(v[k] for v in vertices),max(v[k] for v in vertices)) for k in range(3)]
     print('Assembly',bounds,flush=True)
-    assert abs(bounds[0][1] - dx - 58) < .05 and abs(bounds[2][1] - dz - 9.66) < .05
+    assert abs(bounds[0][1] - dx - 65.3) < .05 and abs(bounds[2][1] - dz - 9.50) < .05
 
 def cap(x,y,z):
     bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=2.28, depth=1.55,
@@ -141,16 +144,16 @@ def assembly(dx=0, dy=0, opened=False, exploded=False):
     printed('base', body, (dx-2.35,dy-36.35,-7.6))
     if not opened:
         dz = 35 if exploded else 0
-        printed('lid-sma', top, (dx-2.35,dy+4.35,8.8+dz),True)
+        printed('lid-sma', top, (dx-2.35,dy+4.35,15.2+dz),True)
         if not exploded:
             for x in (3,55):
                 for y in (-1,-31):
-                    cap(dx+x,dy+y,7.035)
+                    cap(dx+x,dy+y,13.285)
     populate(dx,dy,17 if exploded else 0)
 
 if mode == 'pair':
-    assembly(-35,4)
-    assembly(35,-4,opened=True)
+    assembly(-39,1)
+    assembly(36,-1,opened=True)
 else:
     assembly(exploded=mode=='exploded')
 
@@ -174,9 +177,9 @@ softbox((-65,-9,16),44,26000,(.78,.926,1))
 if mode=='pair':
     softbox((105,-80,80),65,56000,(1,.948,.91))
 views = {
-    'closed': ((-28,-100,95),(29,-16,1),90,1650,1140),
-    'pair': ((-13,-150,161),(29,-16,0),156,1900,905),
-    'exploded': ((-43,-122,89),(29,-16,19),97,1320,1330)
+    'closed': ((85,-100,95),(31,-16,3),93,1650,1140),
+    'pair': ((70,-150,161),(30,-16,3.8),174,1900,905),
+    'exploded': ((104,-122,89),(31,-16,21),106,1320,1330)
 }
 camera,focus,width,sc.render.resolution_x,sc.render.resolution_y = views[mode]
 bpy.ops.object.camera_add(location=camera)

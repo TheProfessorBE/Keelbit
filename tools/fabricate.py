@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a bare-board package with KiCad 9 or verify an existing Keelbit A1 ZIP."""
+"""Build a bare-board package with KiCad 9 or verify an existing Keelbit A2 ZIP."""
 # SPDX-License-Identifier: MIT
 import argparse
 from collections import Counter
@@ -13,7 +13,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 HW = ROOT / 'hardware'
 BOARD = HW / 'Keelbit.kicad_pcb'
-ARCHIVE = HW / 'fab' / 'Keelbit-A1-JLCPCB.zip'
+ARCHIVE = HW / 'fab' / 'Keelbit-A2-JLCPCB.zip'
 LAYERS = {
     'F_Cu.gtl': 'Copper,L1,Top', 'B_Cu.gbl': 'Copper,L2,Bot',
     'F_Mask.gts': 'Soldermask,Top', 'B_Mask.gbs': 'Soldermask,Bot',
@@ -51,11 +51,11 @@ def drills(text):
 def check_outline(data):
     coords = re.findall(r'X(\d+)Y-(\d+)(?:I-?\d+J-?\d+)?D0[12]\*', data)
     points = [(int(x)/1e6, int(y)/1e6) for x, y in coords]
-    # The A1 contour comprises four straight edges and four 2 mm arcs.
+    # The A2 contour comprises four straight edges and four 2 mm arcs.
     expected = {(100,70), (100,102), (102,68), (156,68),
                 (158,70), (158,102), (156,104), (102,104)}
     require(Counter(points) == Counter({p:2 for p in expected}) and data.count('G02*') == 4,
-            'A1 outline must be 58 x 36 mm with rounded corners')
+            'A2 outline must be 58 x 36 mm with rounded corners')
     edges = list(zip(points[::2], points[1::2]))
     pos = edges[0][0]
     while edges:
@@ -100,7 +100,7 @@ def check_copper(top):
     for pin in (1, 2, 14):
         require((pads.get(('U1', pin)) or '').startswith('unconnected-'),
                 'D0, D1 and 5 V must remain unconnected')
-    for start, end, size in [(143750000,145220000,.82), (145220000,150000000,1.3)]:
+    for start, end, size in [(143750000,145220000,.82), (145220000,153800000,1.3)]:
         aperture = re.search(fr'%ADD(\d+)C,{size:.6f}\*%', top)
         segment = fr'X{start}Y-80615000D02\*\s+X{end}Y-80615000D01\*'
         require(aperture and re.search(fr'D{aperture[1]}\*\s+(?:G04 [^\n]*\s+)?' + segment, top),
@@ -120,9 +120,9 @@ def verify(path=ARCHIVE):
     require(set(drills(data['NPTH.drl'])) ==
             {(2.7,x,y) for x in (103,155) for y in (71,101)}, 'Mounting-hole mismatch')
     pth = drills(data['PTH.drl'])
-    require(Counter(h[0] for h in pth) == {0.3:70, 1.5:1, 1.7:4}, 'Plated-hole mismatch')
+    require(Counter(h[0] for h in pth) == {0.3:74, 1.4:5}, 'Plated-hole mismatch')
     require({h for h in pth if h[0] > .3} ==
-            {(1.5,150,80.615)} | {(1.7,x,y) for x in (147.46,152.54) for y in (78.075,83.155)},
+            {(1.4,153.8,80.615)} | {(1.4,x,y) for x in (151.25,156.35) for y in (78.065,83.165)},
             'Check SMA connector')
     for _, x, y in pth:
         require(100 < x < 158 and 68 < y < 104, 'Drill outside board')
@@ -173,4 +173,4 @@ if __name__ == '__main__':
     if args.build:
         build(args.cli)
     verify()
-    print('Keelbit A1 verified: 58 x 36 mm, 7 layers, 70 vias, SMA and 4 mounting holes')
+    print('Keelbit A2 verified: 58 x 36 mm, 7 layers, 74 vias, right-angle SMA and 4 mounting holes')

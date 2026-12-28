@@ -1,4 +1,4 @@
-"""Keelbit A1 desktop enclosure. Units are mm. CadQuery 2.6.1.
+"""Keelbit A2 desktop enclosure. Units are mm. CadQuery 2.6.1.
 Origin is the left PCB edge, y up, top copper z=0. Main board spans
 x=0..58 and y=-34..2. Lids are face-down in STL and assembled in STEP.
 SPDX-License-Identifier: CERN-OHL-P-2.0
@@ -14,18 +14,24 @@ W=58.0
 D=36.0
 X,Y=29,-16
 SCREWS=[(3,-1),(55,-1),(3,-31),(55,-31)]
-SMA=(50,-10.615)
+SMA=(53.8,-10.615)
 RST=(19.29,-11.555)
 BOOT=(19.29,-20.445)
 WALL=1.90
 GAP=.45
 SEAM=6.8
-TOP=SEAM+2
+RF_AXIS=6.4
+SLOT=13.0
+SLOT_Z=-.1
+ROOF=12.9
+TOP_SMA=15.2
+TOP_WIRE=8.8
 FLOOR=-7.6
 PILOT=2.1
 HOLE=2.96
-SCREW=12
-SEAT=TOP-1.8
+def hardware(sma):
+    # Top surface, fastener seat and under-head length.
+    return (TOP_SMA,13.25,18) if sma else (TOP_WIRE,7.0,12)
 R=2
 def box(x,y,z,w,d,h):
     return cq.Workplane("XY").box(w,d,h,centered=(True,True,False)).translate((x,y,z))
@@ -39,34 +45,42 @@ def base():
     # Drop-in USB port and coax exit slots open upwards. No support roof.
     shell=shell.cut(box(-1.3,-16,-.95,6,14,10))
     shell=shell.cut(box(23.6,-35,3.3,3.5,6,5))
+    shell=shell.cut(box(59.4,SMA[1],SLOT_Z,4,SLOT,9))
     for x,y in SCREWS:
         shell=shell.union(cyl(x,y,FLOOR+1.6,2.50,-1.6-(FLOOR+1.6)))
         shell=shell.cut(cyl(x,y,-5.95,PILOT/2,5))
         shell=shell.cut(cq.Solid.makeCone(PILOT/2,1.38,.42,cq.Vector(x,y,-2.0)))
     return shell
-def stroke(x,y,dx,dy,width=.68):
+def stroke(z,x,y,dx,dy,width=.68):
     h=math.hypot(dx,dy)
-    ob=box(0,0,TOP-.44,h+.1,width,.64)
+    ob=box(0,0,z-.44,h+.1,width,.64)
     return ob.rotate((0,0,0),(0,0,1),math.degrees(math.atan2(dy,dx))).translate((x+dx/2,y+dy/2,0))
-def letter(s,x,y,size):
-    return cq.Workplane('XY').text(s,size,.65,font='Arial',kind='bold',combine=False).translate((x,y,TOP-.44))
+def letter(z,s,x,y,size):
+    return cq.Workplane('XY').text(s,size,.65,font='Arial',kind='bold',combine=False).translate((x,y,z-.44))
 def lid(sma):
+    TOP,SEAT,_=hardware(sma)
     top=block(GAP+WALL,SEAM,TOP-SEAM).edges('>Z').fillet(.48)
+    if sma:
+        top=top.cut(block(GAP,SEAM-.25,ROOF-SEAM+.25))
+        top=top.cut(box(59.4,SMA[1],SEAM-.2,4,SLOT,ROOF-SEAM+.2))
+    else:
+        # The short wire lid closes the unused SMA slot in the common base.
+        top=top.union(box(59.4,SMA[1],SLOT_Z+.35,WALL,SLOT-.7,SEAM-SLOT_Z))
     for x,y in SCREWS:
         # 0.18 mm board headroom at nominal thickness.
-        top=top.union(cyl(x,y,.18,2.47,SEAM+.1-.18))
+        top=top.union(cyl(x,y,.18,2.47,TOP-.24))
         top=top.cut(cyl(x,y,0,HOLE/2,TOP+.3))
-        top=top.cut(cyl(x,y,SEAT,2.7,2.2))
-    top=top.cut(cyl(*SMA,SEAM-.25,6.85 if sma else 1.6,3))
-    for x,y in [BOOT,RST]:top=top.cut(cyl(x,y,SEAM-.1,1.18,2.5))
-    top=top.cut(letter("RST",13.5,RST[1],1.85)).cut(letter("BOOT",13.2,BOOT[1],1.85))
-    top=top.cut(letter("KEELBIT",32.7,-17.35,4.0))
-    top=top.cut(letter("AIS   /   WI-FI",32.7,-22.3,1.92))
-    if not sma:top=top.cut(letter("ANT",49.9,-14.5,1.85))
+        top=top.cut(cyl(x,y,SEAT,2.7,TOP-SEAT+.2))
+    if not sma:top=top.cut(cyl(*SMA,SEAM-.25,1.6,3))
+    for x,y in [BOOT,RST]:top=top.cut(cyl(x,y,SEAM-.1,1.18,TOP-SEAM+.2))
+    top=top.cut(letter(TOP,"RST",13.5,RST[1],1.85)).cut(letter(TOP,"BOOT",13.2,BOOT[1],1.85))
+    top=top.cut(letter(TOP,"KEELBIT",32.7,-17.35,4.0))
+    top=top.cut(letter(TOP,"AIS   /   WI-FI",32.7,-22.3,1.92))
+    if not sma:top=top.cut(letter(TOP,"ANT",49.9,-14.5,1.85))
     for line in [(28.95,-10.99,7.5,0),(28.95,-10.99,1.9,-2.03),(36.45,-10.99,-1.95,-2.03),
                  (30.85,-13.02,3.65,0),(32.7,-10.99,0,5.25),(32.7,-5.74,3.04,-3.38),
                  (35.74,-9.12,-3.04,0)]:
-        top=top.cut(stroke(*line))
+        top=top.cut(stroke(TOP,*line))
     return top
 def board():
     pcb=block(0,-1.6,1.6)
@@ -97,19 +111,28 @@ def verify(lower,upper,coax):
         'radio':box(35.5,-17.6,.02,16.5,17,3.1),
         'UFL':cyl(19.48,-16,1.27,1.8,3.6),
         'side-slot':box(23.6,-35,4.2,2.1,5,1.7),
-        'RESET':cyl(*RST,1.15,.85,9),
-        'BOOT':cyl(*BOOT,1.15,.85,9)}
+        'RESET':cyl(*RST,1.15,.85,17),
+        'BOOT':cyl(*BOOT,1.15,.85,17)}
     if coax:
-        items['SMA-body']=box(*SMA,-4.0,6.4,6.4,6.8)
-        items['SMA-nut']=cyl(*SMA,2.8,6.4,13)
+        # Plated body, pin space and horizontal 12 mm mating plug envelope.
+        items['SMA-body']=box(*SMA,-3.65,6.4,6.4,13.35)
+        items['SMA-barrel']=box(SMA[0]+7.25,SMA[1],3.1,8.9,6.6,6.6)
+        items['SMA-nut']=cq.Workplane('YZ',origin=(SMA[0]+4,SMA[1],RF_AXIS)).circle(6).extrude(24)
+        # Allows insertion of a pre-soldered assembly vertically into the base.
+        assert overlap(lower,box(SMA[0]+7.25,SMA[1],3.1,8.9,6.6,23))<1e-6
+        assert SLOT>=13 and ROOF>=RF_AXIS+6.5 and SLOT_Z<=RF_AXIS-6.5+1e-6
     else:items['wire']=cyl(*SMA,-3,1.25,18)
     assert overlap(lower,upper)<1e-6
     for name,obj in items.items():
         for case in (lower,upper):
             v=overlap(case,obj)
             assert v<1e-6,(name,v)
+    TOP,SEAT,SCREW=hardware(coax)
     for x,y in SCREWS:
-        assert 6.85+2.7<math.hypot(x-SMA[0],y-SMA[1])
+        assert SLOT/2+2.7<math.hypot(x-SMA[0],y-SMA[1])
+        driver=cyl(x,y,SEAT,2.55,20)
+        assert overlap(upper,driver)<1e-6
+        for obj in items.values():assert overlap(obj,driver)<1e-6
     assert SEAT-SCREW> -5.95 and SCREW-SEAT-1.6>=3
     print('Zero intersections in',len(items),'assembly and plug envelopes')
 if __name__=='__main__':

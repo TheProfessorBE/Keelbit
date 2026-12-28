@@ -1,6 +1,6 @@
 # Firmware, wiring and USB tools
 
-[Project overview](../README.md) · [A1 carrier](../hardware) · [Bench results](results.md)
+[Project overview](../README.md) · [A2 carrier](../hardware) · [Bench results](results.md)
 
 A compact, receive-only AIS receiver for Wi-Fi and USB. A **Seeed XIAO ESP32C3** reads an **XL1278-SMT** radio and sends standard `!AIVDM` sentences to AIS-catcher. A second firmware target runs on the XIAO RP2040 for bench tests over USB.
 
