@@ -1,16 +1,40 @@
 # Keelbit
 
-**Keelbit runs the complete AIS frame decoder on the ESP32-C3 and sends the results over Wi-Fi.** A low-cost XL1278-SMT radio demodulates one VHF channel. The XIAO ESP32C3 recovers the bits, checks the frame checksum and emits standard `!AIVDM` sentences over UDP or USB. You can receive these with [AIS-catcher](https://github.com/jvde-github/AIS-catcher) or another NMEA application.
+> **Work in progress. Nothing here is finished.** Both PCBs, the enclosures and the firmware are experimental. The live results below come from a hand-wired RP2040 prototype. Neither carrier has been built or tested yet. Expect missed traffic. Never use Keelbit for navigation or collision avoidance.
 
-[Build guide](hardware) · [Shop for parts](docs/parts.md) · [Firmware](docs/firmware.md) · [Results](docs/results.md) · [Gerbers](hardware/fab/Keelbit-A2-JLCPCB.zip) · [Print the case](enclosure)
+Keelbit is an open-source, single-channel AIS receiver for Wi-Fi and USB. **The ESP32-C3 runs the full AIS frame decoder on the board.** It checks each frame and sends standard `!AIVDM` sentences to [AIS-catcher](https://github.com/jvde-github/AIS-catcher) or another NMEA application. A microcontroller, one small radio and a USB-C cable take the place of a dedicated decoding computer.
 
-![Keelbit A2 CAD render showing the closed case next to the populated board in its base](docs/case-pair.png)
+[Results](docs/results.md) · [Parts](docs/parts.md) · [A2 firmware](docs/firmware.md) · [Board files](#choose-a-board) · [Order options](hardware/panels)
 
-*The A2 Wi-Fi build has a right-angle SMA jack opposite USB-C. This render uses the KiCad board and printable case. The separate Wi-Fi antenna and cable are omitted.*
+![Keelbit B1 closed and open, showing the XIAO ESP32C3, E22-170M22S radio and right-angle SMA](docs/b1-case-pair.png)
 
-> **What works today**
->
-> A wired XIAO RP2040, an XL1278-SMT and a 45 cm indoor wire decoded live AIS on both channels, one at a time. The XIAO ESP32C3 firmware compiles. The Wi-Fi link, A2 PCB and enclosure still need a physical build and test. Keelbit misses traffic. Use it for experiments only, never for navigation or collision avoidance.
+*B1 in CAD. Both designs have USB-C power, a separate Wi-Fi antenna and a right-angle SMA jack opposite USB. The case base fits either board.*
+
+## Choose a board
+
+| | A2 · XL1278-SMT | B1 · E22-170M22S |
+|---|---|---|
+| Radio | SX1278 continuous FSK | SX1262, 150–170 MHz, SPI packet experiment |
+| Evidence | Wired RP2040 receives A and B separately. ESP32-C3 code compiles. | PCB and case checked in CAD. SX1262 reception still untested. |
+| Build | [Guide](hardware) · [BOM](hardware/BOM.csv) · [Full-size template](docs/fit-check.pdf) | [Guide](hardware/B1) · [BOM](hardware/B1/BOM.csv) · [Full-size template](docs/b1-fit-check.pdf) |
+| Design | [KiCad](hardware/Keelbit.kicad_pro) · [Schematic](docs/schematic.pdf) | [KiCad](hardware/B1/Keelbit-B1.kicad_pro) · [Schematic](docs/b1-schematic.pdf) |
+| Bare PCB | [Download A2 Gerbers and drills](https://github.com/TheProfessorBE/Keelbit/raw/refs/heads/main/hardware/fab/Keelbit-A2-JLCPCB.zip) | [Download B1 Gerbers and drills](https://github.com/TheProfessorBE/Keelbit/raw/refs/heads/main/hardware/B1/fab/Keelbit-B1-JLCPCB.zip) |
+| Print | [Base](enclosure/base.stl) · [SMA lid](enclosure/lid-sma.stl) · [Wire lid](enclosure/lid-wire.stl) | [Base](enclosure/base.stl) · [SMA lid](enclosure/B1/lid-sma.stl) · [Wire lid](enclosure/B1/lid-wire.stl) |
+
+Use the ZIP matching your radio. Each contains one **58 × 36 mm** design, two layers, 1.6 mm FR-4, 1 oz copper. Order the bare boards separately for finished edges. [Optional paired layouts](hardware/panels) fit both on a single 58 × 74 mm piece. [A2](enclosure) and [B1](enclosure/B1) have printable parts, STEP models and exploded views.
+
+<details>
+<summary>Compare the two layouts in KiCad</summary>
+
+**A2** uses a blue XL1278-SMT with a continuous data pin.
+
+![A2 board and right-angle antenna jack](docs/board.png)
+
+**B1** uses the shielded Ebyte module with BUSY and DIO1. It requires different radio firmware.
+
+![B1 board and right-angle antenna jack](docs/b1-board.png)
+
+</details>
 
 ## What can a 45 cm wire hear?
 
@@ -30,23 +54,13 @@ River geometry © [OpenStreetMap contributors](https://www.openstreetmap.org/cop
 
 The low-cost version uses the XIAO's USB-C connector for power and a piece of wire for VHF. The radio and controller were listed together for **€10.36** on AliExpress. With a €1 PCB share and €0.30 allowance for passives and wire, the estimate is **€11.66 per receiver**. Shipping, cable, optional right-angle SMA jack and case are extra. The [shopping guide](docs/parts.md) includes the exact variants, European suppliers and Amazon links for Belgium, Germany, France, Spain and the US.
 
-![KiCad render of the 58 by 36 millimetre green PCB with the XIAO, XL1278-SMT and optional SMA jack](docs/board.png)
-
-| Get started | Files |
-|---|---|
-| Check your modules | [Print at 100%](docs/fit-check.pdf) · [Pinout](hardware#check-the-modules-first) · [Bill of materials](hardware/BOM.csv) |
-| Order a bare two-layer board | [Download A2 Gerbers and drills](https://github.com/TheProfessorBE/Keelbit/raw/refs/heads/main/hardware/fab/Keelbit-A2-JLCPCB.zip) · [JLCPCB settings](hardware#order-a-prototype) |
-| Edit the design | [KiCad project](hardware/Keelbit.kicad_pro) · [Schematic PDF](docs/schematic.pdf) · [Board layout](hardware/Keelbit.kicad_pcb) |
-| Print a case | [Base](enclosure/base.stl) · [Wire lid](enclosure/lid-wire.stl) · [Right-angle SMA lid](enclosure/lid-sma.stl) · [STEP files and exploded view](enclosure) |
-| Flash the controller | [ESP32C3 Wi-Fi](firmware/Keelbit) · [RP2040 USB](firmware/KeelbitRP2040) · [Build and setup](docs/firmware.md) |
-
 Use the **standard headerless XIAO ESP32C3** and check the XL1278-SMT pad layout before ordering. The prototype radio carries **both 433M and 169M labels**. It was sold as 433 MHz. Its RF matching remains unverified. [Check the radio variant](docs/parts.md#which-radio-variant) before buying. Budget [about 0.5 W at USB](hardware#estimated-usb-power) for continuous Wi-Fi operation pending measurement.
 
 ## How it works
 
 **Keelbit needs no RTL-SDR or host computer for AIS frame decoding.** The computer or phone receiving the sentences can display positions, log traffic or forward messages. The optional offline tools are for development.
 
-The trick is the SX1278's continuous FSK mode. The radio demodulates the signal and exposes a stream of high and low levels on DIO2. The XIAO samples it eight times per bit and checks the frame before outputting a message.
+On A2 the trick is the SX1278's continuous FSK mode. The radio demodulates the signal and exposes a stream of high and low levels on DIO2. The XIAO samples it eight times per bit and checks the frame before outputting a message.
 
 | Stage | What happens |
 |---|---|

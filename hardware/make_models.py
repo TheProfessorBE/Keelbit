@@ -118,6 +118,34 @@ def radio():
     m.mark(0,-7.65,z+.005,'XL1278-SMT',.85)
     m.add(cyl(-6.34,7.02,z+.01,.23,.03),'text')
     m.write()
+def e22():
+    """Approximate E22-170M22S. Component view rotated 180 degrees."""
+    m=Model('E22_170M22S')
+    pcb=box(0,0,.03,14,20,.78,.08)
+    for i in range(11):
+        y=9-1.27*i if i<3 else .89-1.27*(i-3)
+        for side in (-1,1):
+            x=side*7
+            pcb=pcb.cut(cyl(x,y,-.1,.29,1.3))
+            pad=box(x-.45*side,y,.01,.9,.80,.83,.03)
+            m.add(pad.cut(cyl(x,y,-.1,.25,1.3)),'gold')
+    m.add(pcb,'125742')
+    outline=[(-5.95,-9.41),(5.95,-9.41),(5.95,5.60),(2.47,5.60),(2.47,9.41),(-5.95,9.41)]
+    shield=cq.Workplane('XY').polyline(outline).close().extrude(2.16)
+    shield=shield.edges('|Z').fillet(.23).edges('>Z').fillet(.13).translate((0,0,.81))
+    m.add(shield,'C6CFCE')
+    for s,x,y,size in [('E22-170M22S',-2.85,0,1.70),('EBYTE',-.45,0,1.35),('SX1262    /    SPI',3.65,-2.1,1.02)]:
+        label=cq.Workplane('XY').text(s,size,.018,font='Arial',kind='bold',combine=False)
+        m.add(label.rotate((0,0,0),(0,0,1),90).translate((x,y,2.973)),'dark')
+    m.add(box(1.43,-1.7,2.971,.14,11.9,.018),'dark')
+    m.add(cyl(-6.48,9.77,.81,.16,.03),'text')
+    x,y=4.47,7.65
+    m.add(box(x,y,.81,2.98,2.75,.48,.12),'ivory')
+    m.add(ring(x,y,1.29,1.06,.87,.82),'gold')
+    m.add(cyl(x,y,1.29,.17,.7),'gold')
+    for i in (-1,1):m.add(box(x,y+i*1.35,.81,1.88,.5,.5,.05),'gold')
+    m.write()
+
 def sma():
     # BAT BWSMA-KWE-Z001. Centre post is the origin and axis faces +X.
     # Overall 14.5 long, 9.5 high above PCB. Threads represented by rings.
@@ -149,4 +177,4 @@ def passive(name):
     if not cap:m.mark(0,0,h+.05,'103',.4)
     m.write()
 if __name__=='__main__':
-    xiao();radio();sma();passive('C0805');passive('R0805')
+    xiao();radio();e22();sma();passive('C0805');passive('R0805')

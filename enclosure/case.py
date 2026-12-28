@@ -1,4 +1,4 @@
-"""Keelbit A2 desktop enclosure. Units are mm. CadQuery 2.6.1.
+"""Keelbit A2 and B1 desktop enclosure. Units are mm. CadQuery 2.6.1.
 Origin is the left PCB edge, y up, top copper z=0. Main board spans
 x=0..58 and y=-34..2. Lids are face-down in STL and assembled in STEP.
 SPDX-License-Identifier: CERN-OHL-P-2.0
@@ -8,6 +8,7 @@ import math
 import cadquery as cq
 import trimesh
 import json
+import argparse
 
 OUT=Path(__file__).resolve().parent
 W=58.0
@@ -57,7 +58,7 @@ def stroke(z,x,y,dx,dy,width=.68):
     return ob.rotate((0,0,0),(0,0,1),math.degrees(math.atan2(dy,dx))).translate((x+dx/2,y+dy/2,0))
 def letter(z,s,x,y,size):
     return cq.Workplane('XY').text(s,size,.65,font='Arial',kind='bold',combine=False).translate((x,y,z-.44))
-def lid(sma):
+def lid(sma,b1=False):
     TOP,SEAT,_=hardware(sma)
     top=block(GAP+WALL,SEAM,TOP-SEAM).edges('>Z').fillet(.48)
     if sma:
@@ -76,6 +77,11 @@ def lid(sma):
     top=top.cut(letter(TOP,"RST",13.5,RST[1],1.85)).cut(letter(TOP,"BOOT",13.2,BOOT[1],1.85))
     top=top.cut(letter(TOP,"KEELBIT",32.7,-17.35,4.0))
     top=top.cut(letter(TOP,"AIS   /   WI-FI",32.7,-22.3,1.92))
+    if b1:
+        top=top.cut(letter(TOP,"B1   /   E22-170",32.7,-26.15,1.94))
+        # Identification mark at the VHF end, visible from the desk.
+        top=top.cut(letter(TOP,"VHF",52.0,-10.65,1.95)) if sma else top
+        top=top.cut(stroke(TOP,46.6,-7.2,0,-18.95,.51))
     if not sma:top=top.cut(letter(TOP,"ANT",49.9,-14.5,1.85))
     for line in [(28.95,-10.99,7.5,0),(28.95,-10.99,1.9,-2.03),(36.45,-10.99,-1.95,-2.03),
                  (30.85,-13.02,3.65,0),(32.7,-10.99,0,5.25),(32.7,-5.74,3.04,-3.38),
@@ -102,7 +108,7 @@ def save(obj,name,flip=False):
 def overlap(a,b):
     # Both faces may meet on a plane without a volumetric collision.
     return a.val().intersect(b.val()).Volume()
-def verify(lower,upper,coax):
+def verify(lower,upper,coax,b1=False):
     items={
         'board':board(),
         'XIAO':box(10.4,-16,.03,20.98,17.80,1.30),
@@ -113,6 +119,15 @@ def verify(lower,upper,coax):
         'side-slot':box(23.6,-35,4.2,2.1,5,1.7),
         'RESET':cyl(*RST,1.15,.85,17),
         'BOOT':cyl(*BOOT,1.15,.85,17)}
+    if b1:
+        # Allow extra room around both the shield and the unused radio IPEX.
+        items['radio']=box(36.2,-18.345,.01,14.4,20.4,3.35)
+        items['bypass']=box(24.95,-22.855,.01,3.9,3.05,1.7)
+        items['WiFi-lead']=box(23.6,-25.5,4.2,2.1,19.5,1.7)
+        items['WiFi-turn']=box(21.54,-16,4.2,6.32,2.1,1.7)
+        for k in ('radio','bypass','XIAO'):
+            for cable in ('WiFi-lead','WiFi-turn'):
+                assert overlap(items[k],items[cable])<1e-6
     if coax:
         # Plated body, pin space and horizontal 12 mm mating plug envelope.
         items['SMA-body']=box(*SMA,-3.65,6.4,6.4,13.35)
@@ -136,11 +151,22 @@ def verify(lower,upper,coax):
     assert SEAT-SCREW> -5.95 and SCREW-SEAT-1.6>=3
     print('Zero intersections in',len(items),'assembly and plug envelopes')
 if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--b1',action='store_true',help='Check the shared base and build the E22 lids')
+    b1=p.parse_args().b1
     lower=base()
-    data={'base':save(lower,'base')}
+    if b1:
+        shipped=cq.importers.importStep(str(OUT/'base.step'))
+        assert abs(overlap(lower,shipped)-lower.val().Volume())<1.e-4
+        assert abs(shipped.val().Volume()-lower.val().Volume())<1.e-4
+        data={'base':json.loads((OUT/'dimensions.json').read_text())['base']}
+        OUT=OUT/'B1'
+        OUT.mkdir(exist_ok=True)
+    else:
+        data={'base':save(lower,'base')}
     for coax in [True,False]:
-        upper=lid(coax)
+        upper=lid(coax,b1)
         name='lid-sma' if coax else 'lid-wire'
         data[name]=save(upper,name,True)
-        verify(lower,upper,coax)
+        verify(lower,upper,coax,b1)
     (OUT/'dimensions.json').write_text(json.dumps(data,indent=2)+'\n',encoding='utf-8')

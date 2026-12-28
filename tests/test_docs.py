@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class TestDocs(unittest.TestCase):
     def test_links(self):
-        for doc in (ROOT / 'README.md', ROOT / 'AGENTS.md', *ROOT.glob('*/README.md'), *ROOT.glob('docs/*.md')):
+        for doc in (ROOT / 'README.md', ROOT / 'AGENTS.md', *ROOT.glob('*/README.md'), *ROOT.glob('*/*/README.md'), *ROOT.glob('docs/*.md')):
             for url in re.findall(r'\]\(([^)]+)\)', doc.read_text(encoding='utf-8')):
                 link = urlsplit(url)
                 if link.scheme:
@@ -28,7 +28,8 @@ class TestDocs(unittest.TestCase):
                     self.assertIn(link.fragment, anchors, url)
 
     def test_figures(self):
-        for stem in ('board','case-pair','case-exploded','reception','tuning','antennas'):
+        for stem in ('board','case-pair','case-exploded','reception','tuning','antennas',
+                     'b1-board','b1-case-pair','b1-case-exploded'):
             with (ROOT/'docs'/(stem+'.png')).open('rb') as f:
                 self.assertEqual(f.read(8), b'\x89PNG\r\n\x1a\n')
                 while True:

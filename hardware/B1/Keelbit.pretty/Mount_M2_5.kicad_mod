@@ -1,0 +1,13 @@
+(footprint "Mount_M2_5"
+(version 20240108)(generator "pcbnew")
+(layer "F.Cu")
+(property "Reference" "REF**" (at 0 0 0) (layer "F.SilkS") (hide yes) (uuid "9de8a430-1089-596a-b1c3-5729fc7008c0") (effects (font (size 0.8 0.8)(thickness 0.14))))
+(property "Value" "Mount_M2_5" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid "4ea19fb8-332a-5041-98a5-85e4d3d3c615") (effects (font (size 0.8 0.8)(thickness 0.13))))
+(attr board_only exclude_from_pos_files exclude_from_bom)
+(fp_circle (center 0 0)(end 2.55 0)(stroke (width 0.1)(type solid))(fill none)(layer "F.CrtYd")(uuid "8a067e29-745d-5ef3-817c-6f2b91d995a7"))
+(fp_circle (center 0 0)(end 2.35 0)(stroke (width 0.1)(type solid))(fill none)(layer "F.SilkS")(uuid "94097a9c-abed-5a18-b488-4e5dc4365d13"))
+(fp_circle (center 0 0)(end 2.35 0)(stroke (width 0.1)(type solid))(fill none)(layer "B.SilkS")(uuid "29b318ac-0930-5147-9893-53c64d3944a5"))
+(pad "" np_thru_hole circle (at 0 0) (size 2.7 2.7)
+(drill 2.7) (layers "*.Cu" "*.Mask")
+(uuid "4d569a95-603b-500a-81c3-fe5f28a5b172"))
+)

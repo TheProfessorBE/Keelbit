@@ -1,0 +1,26 @@
+{
+  "base": {
+    "extents_mm": [
+      62.7,
+      40.7,
+      14.4
+    ],
+    "volume_mm3": 9451.4
+  },
+  "lid-sma": {
+    "extents_mm": [
+      62.7,
+      40.7,
+      15.02
+    ],
+    "volume_mm3": 8297.8
+  },
+  "lid-wire": {
+    "extents_mm": [
+      62.7,
+      40.7,
+      8.62
+    ],
+    "volume_mm3": 5304.8
+  }
+}

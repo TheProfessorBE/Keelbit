@@ -13,6 +13,7 @@ args = sys.argv[sys.argv.index('--') + 1:]
 pcb_file = Path(args[0]).resolve()
 mode = args[1] if len(args) > 1 else 'closed'
 draft = 'draft' in args
+b1 = 'b1' in args
 assert mode in ('closed', 'exploded', 'pair')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -56,7 +57,7 @@ def material(name, color, rough=.42, metal=0, grain=False):
     return m
 
 body = material('Marine blue', (.012, .035, .063), .39, 0, True)
-top = material('Pacific teal', (.007, .071, .096), .55, 0, True)
+top = material('Pacific teal', (.035, .087, .245) if b1 else (.007, .071, .096), .55, 0, True)
 letter = material('Paint in grooves', (.98, .986, .955), .48)
 paint = letter.node_tree.nodes.get('Principled BSDF')
 paint.inputs['Emission Color'].default_value = (.86, .95, .96, 1)
@@ -77,7 +78,10 @@ def bevel(ob, width=.065, segments=3):
     ob.modifiers.new('Surface normals','WEIGHTED_NORMAL')
 
 def printed(name, mat, loc, lid=False):
-    file = str(root / 'enclosure' / (name + '.stl'))
+    folder = root / 'enclosure'
+    if lid and b1:
+        folder = folder / 'B1'
+    file = str(folder / (name + '.stl'))
     if hasattr(bpy.types, 'WM_OT_stl_import'):
         bpy.ops.wm.stl_import(filepath=file, use_scene_unit=False)
     else:
@@ -189,5 +193,5 @@ cam.data.type='ORTHO'
 cam.data.ortho_scale=width
 cam.data.clip_end=1600
 aim(cam,focus)
-sc.render.filepath = str(pcb_file.parent/(mode+'.png') if draft else root/'docs'/('case-'+mode+'.png'))
+sc.render.filepath = str(pcb_file.parent/(mode+'.png') if draft else root/'docs'/(('b1-' if b1 else '')+'case-'+mode+'.png'))
 bpy.ops.render.render(write_still=True)

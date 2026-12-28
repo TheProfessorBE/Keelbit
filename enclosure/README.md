@@ -1,5 +1,7 @@
 # Keelbit A2 desktop enclosure
 
+Building the Ebyte version? Use the same base with a [B1 lid](B1).
+
 ![Exploded CAD render of the SMA lid, populated A2 board and base](../docs/case-exploded.png)
 
 The assembled case measures **62.7 × 40.7 × 22.8 mm** with the right-angle SMA lid or **62.7 × 40.7 × 16.4 mm** with the wire lid, excluding the connector, antennas and cable. The populated board in this render comes from KiCad. The enclosure meshes come from the printable files. The antenna leads and fasteners are omitted in the exploded view. This is a vented indoor prototype. It has not been printed or weatherproofed.

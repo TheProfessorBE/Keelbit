@@ -13,6 +13,14 @@ Pick the build you want before buying. The **wire version** is the least expensi
 
 These are shopping lists for self-assembly. No preassembled receiver is offered here. The Wi-Fi build still needs a physical test.
 
+## B1 radio
+
+Choose **E22-170M22S** for the [B1 design](../hardware/B1). The [manufacturer](https://www.cdebyte.com/products/E22-170M22S/1) lists the SX1262 SPI radio for 150.125–170.125 MHz. Verify the selected item against the [footprint](b1-fit-check.pdf). Exclude M30S, T-series UART and 400/900 MHz variants. Only the SX1278 has been tested on air.
+
+[Ebyte store](https://ebyteiot.com/de/collections/lora-module/products/ebyte-e22-170m22s-22dbm-5km-170-125mhz-spi-sx1262-lora-module) · Search [AliExpress](https://www.aliexpress.com/wholesale?SearchText=E22-170M22S), [Amazon US](https://www.amazon.com/s?k=E22-170M22S), [Germany](https://www.amazon.de/s?k=E22-170M22S), [Belgium](https://www.amazon.com.be/s?k=E22-170M22S), [France](https://www.amazon.fr/s?k=E22-170M22S) or [Spain](https://www.amazon.es/s?k=E22-170M22S). Search results can include other variants. Confirm stock and delivery cost before ordering.
+
+A sample AliExpress price of €6.11 for U2 plus €6.37 for U1, €1.60 for a delivered board and €0.30 for passives and wire comes to **€14.38**. The €1.60 share assumes a quote of €16 for ten mixed bare boards including shipping. These are sample prices. The optional SMA, case, module shipping, USB cable and tools add to the total.
+
 ## Price check
 
 Example prices displayed on 28 December 2026. Single-unit prices, seller availability, VAT and regional pricing can change. Shipping, import charges, minimum order quantities, spare boards and tools can make a first order cost more.

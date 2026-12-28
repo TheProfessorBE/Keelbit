@@ -10,11 +10,24 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import fabricate
+import check_pair
 
 
 class TestFabrication(unittest.TestCase):
     def test_order_package(self):
         fabricate.verify()
+        fabricate.verify(b1=True)
+
+    def test_pair_options(self):
+        for hand in (False,True):
+            check_pair.check_pair(hand)
+
+    def test_b1_receive_switch_and_antenna(self):
+        with ZipFile(fabricate.B1_ARCHIVE) as z:
+            top = z.read("Keelbit-B1-F_Cu.gtl").decode()
+        for pin in ("6,RXEN", "7,TXEN", "21,ANT", "13,DIO1", "14,BUSY"):
+            with self.assertRaises(ValueError):
+                fabricate.check_copper(top.replace("TO.P,U2,"+pin,"TO.P,U2,81,TEST"),True)
 
     def test_swapped_antenna_detected(self):
         with ZipFile(fabricate.ARCHIVE) as z:
@@ -30,9 +43,12 @@ class TestFabrication(unittest.TestCase):
 
     def test_prints(self):
         # STL in print orientation, with matching opposite edges and positive volume.
-        case = ROOT / 'enclosure'
+        self.check_prints(ROOT / 'enclosure', ('base','lid-sma','lid-wire'))
+        self.check_prints(ROOT / 'enclosure' / 'B1', ('lid-sma','lid-wire'))
+
+    def check_prints(self, case, parts):
         spec = json.loads((case/'dimensions.json').read_text())
-        for part in ('base', 'lid-sma', 'lid-wire'):
+        for part in parts:
             with self.subTest(part=part):
                 data = (case/(part+'.stl')).read_bytes()
                 n, = struct.unpack_from('<I', data, 80)

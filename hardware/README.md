@@ -1,5 +1,7 @@
 # Building the A2 carrier
 
+For the Ebyte SX1262, use the [B1 build guide](B1). A2 and B1 share a case base. Each separate Gerber ZIP is a **single PCB with one design**. [Optional paired layouts](panels) are available for prototyping.
+
 [Print the fit sheet](../docs/fit-check.pdf) · [Schematic](../docs/schematic.pdf) · [BOM](BOM.csv) · [Parts and prices](../docs/parts.md) · [Order ZIP](fab/Keelbit-A2-JLCPCB.zip)
 
 ![Keelbit A2 top side in KiCad with the two modules and optional SMA socket](../docs/board.png)

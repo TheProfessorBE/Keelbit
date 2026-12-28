@@ -61,6 +61,8 @@ The telemetry command uses the RP2040. See the [firmware guide](docs/firmware.md
 
 ## Rebuild hardware
 
+Select A2 for XL1278-SMT or [B1](hardware/B1/README.md) for E22-170M22S. Keep the two independent KiCad projects, radio pin maps and order ZIPs distinct. B1 fixes RXEN high and TXEN low. Never use an SX1278 sketch as an E22 driver. The [B1 enclosure](enclosure/B1/README.md) shares the A2 base. For B1, add `--b1` to the fabrication, fit-sheet and enclosure commands. Rebuild the [paired options](hardware/panels/README.md) after changing either board, then run `python tools/check_pair.py`.
+
 Edit the native schematic, PCB and local footprint libraries in KiCad 9.0.7. Refill both copper zones after layout changes. Check the RF pair orientation, continuous ground beneath the feed, USB overhang, through-hole connector orientation and case clearances. Keep the BOM, footprint template and CAD models aligned. A2 uses a right-angle SMA jack opposite USB-C.
 
 ```sh
