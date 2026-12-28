@@ -14,11 +14,15 @@
 
 ## What can a 45 cm wire hear?
 
-**88 valid AIS messages in ten minutes.** The bench receiver picked up four vessels on the Scheldt. All four also appeared on a separate local AIS-catcher station. The reference counted 370 messages on the same channel in that window.
+**88 messages on A and 45 on B** in separate ten-minute recordings on the Scheldt. We checked every payload by replaying the recorded bits. The two maps use the same scale.
 
-![Ten-minute reception comparison with a close-up of the Keelbit positions on the Scheldt](docs/reception.png)
+![Ten minutes per channel on the Scheldt. Keelbit received 88 messages on A and 45 on B. The local station counted 370 on A and 322 on B.](docs/reception.png)
 
-The bar chart compares **channel A only**. The reference map includes both channels. The antennas and installations differed. Read [how the map and counts were made](docs/results.md), or download the [measurements as CSV](docs/measurements.csv). River geometry © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+A separate AIS-catcher installation counted **370 on A** during the A run and **322 on B** during the B run. The bars compare the same channel in each window. The shaded reference areas include both channels. Antennas, locations and traffic differed, so these counts cannot predict sensitivity or range.
+
+[Read the test method](docs/results.md) · [Download measurements](docs/measurements.csv) · [Counts per minute](docs/minutes.csv)
+
+River geometry © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 ## A parts target under €15
 
@@ -55,7 +59,15 @@ The highlighted burst in the first recording looked promising until we checked t
 
 ## Connect to AIS-catcher
 
-After [flashing the firmware](docs/firmware.md#build-and-configure), substitute your serial port and the IPv4 address of the computer running AIS-catcher. Wi-Fi starts off. The provisioning tool asks for the password over USB.
+**Using the RP2040 bench receiver now?** After [flashing the firmware](docs/firmware.md#build-and-configure), close the serial monitor and point AIS-catcher directly at the USB port. Replace COM7 with your device.
+
+```sh
+AIS-catcher -e 115200 COM7
+```
+
+Direct USB and the [local UDP bridge](docs/firmware.md#connect-directly-over-usb) both passed [live tests](docs/results.md#ais-catcher-input-tests) with AIS-catcher v0.71. To examine your own samples, use the [offline burst viewer](docs/firmware.md#inspect-a-recorded-burst).
+
+**For the ESP32C3 Wi-Fi build**, substitute your serial port and the IPv4 address of the computer running AIS-catcher. Wi-Fi starts off. The provisioning tool asks for the password over USB.
 
 ```sh
 python -m pip install pyserial
@@ -77,6 +89,8 @@ Run the tests from the project root with Python 3.10+ and a C++17 compiler. No r
 ```sh
 python -m unittest discover -s tests -v
 ```
+
+[AGENTS.md](AGENTS.md) lists the build commands, bench workflow and hardware checks for coding agents and contributors.
 
 The most useful next result is a physical ESP32C3 board test with Wi-Fi active. Please include the module marking, antenna, channel, correction, duration, valid count and DMA loss counters. Omit credentials, station addresses and vessel identifiers.
 

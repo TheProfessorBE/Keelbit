@@ -43,7 +43,31 @@ python tools/keelbit.py --port COM7 auto A
 python tools/keelbit.py --port COM7 listen
 ```
 
-Use Ctrl+C to exit the listener. On the ESP32C3 the following commands provision a 2.4 GHz Wi-Fi station and save tuning preferences. Enter the password at the prompt. Wi-Fi is off on a fresh board. Credentials are sent over USB and stored in ordinary unencrypted flash on the device. Never commit a flash dump. Use `forget` to remove the saved network configuration.
+Use Ctrl+C to exit the listener.
+
+### Connect directly over USB
+
+On a wired RP2040, the shortest path is AIS-catcher's serial input. Close the Arduino Serial Monitor and any other program using the board. Replace COM7 with the actual USB port.
+
+```sh
+AIS-catcher -e 115200 COM7
+```
+
+This worked with [AIS-catcher v0.71 on Windows](https://github.com/jvde-github/AIS-catcher/releases/tag/v0.71). On Linux a typical path is `/dev/ttyACM0`. Use a data cable. Only one program can own the serial port at once. Stop the receiver with Ctrl+C before recording or changing channels over USB.
+
+For software expecting UDP, start a separate local listener, then run the bridge in a second terminal. The bridge checks the NMEA fields and checksum. It forwards each valid fragment with CRLF to **127.0.0.1 only** and ignores status lines. It works with Wi-Fi off.
+
+```sh
+# Terminal 1
+AIS-catcher -x 127.0.0.1 10110
+
+# Terminal 2
+python tools/keelbit.py --port COM7 bridge --udp-port 10110
+```
+
+### Use the ESP32C3 over Wi-Fi
+
+On the ESP32C3 the following commands provision a 2.4 GHz Wi-Fi station and save tuning preferences. Enter the password at the prompt. Wi-Fi is off on a fresh board. Credentials are sent over USB and stored in ordinary unencrypted flash on the device. Never commit a flash dump. Use `forget` to remove the saved network configuration.
 
 ```sh
 python tools/keelbit.py --port COM7 wifi "Your WiFi" 192.0.2.10 --udp-port 10110
@@ -71,7 +95,37 @@ python tools/keelbit.py --port COM7 record sample.raw --seconds 60
 
 Manual tuning disables automatic adjustment until `auto` is used again. The offset is in Hz and limited to ±8000. +3000 worked for the prototype. Other boards may need a different correction. Bandwidth choices 10, 12, 16 and 21 indicate approximate single-sided bandwidths in kHz.
 
-A recording contains every demodulated digital level, packed chronologically starting at bit 0 of each byte. One second occupies 9,600 bytes. Recording holds the tuning fixed and pauses regular USB output on ESP32-C3. UDP output continues. The radio does not expose RF I/Q samples. Both tools reject discontinuous captures.
+The RP2040 allows 1–3,600 seconds per recording and the ESP32-C3 allows 1–300 seconds. A recording contains every demodulated digital level, packed chronologically starting at bit 0 of each byte. One second occupies 9,600 bytes. Recording holds the tuning fixed and pauses regular USB output on ESP32-C3. UDP output continues. The radio does not expose RF I/Q samples. Both tools reject discontinuous captures.
+
+### Inspect a recorded burst
+
+The RP2040 can include radio telemetry alongside all the raw DIO2 levels. Let automatic tuning settle before starting. During the recording the frequency is held constant. These commands produce a binary trace, its JSON sidecar and an offline viewer. Python's standard library suffices to build the viewer.
+
+```sh
+python tools/keelbit.py --port COM7 record sample.xlraw --seconds 60 --trace
+python tools/scope.py sample.xlraw -o sample.capture.html
+```
+
+Open `sample.capture.html` in a browser. Click the signal timeline or choose a burst. Zoom to 5 ms or 1 ms and drag the slider to inspect the raw levels. To switch between recordings in one view, pass multiple `.xlraw` paths before `-o`. Optional labels identify the setups without including local file paths.
+
+```sh
+python tools/scope.py wire.xlraw coax.xlraw --label Wire --label SMA -o compare.capture.html
+```
+
+The UI uses a seven-reading average, 7 dB above the recording's median, to locate possible bursts lasting 12–65 ms. It shows a peak window if none qualify. The live decoder runs independently on all samples. Triangles indicate USB reports at 10 ms resolution. A check mark means that a report was logged close to the end of the selected burst. The association is approximate.
+
+Keep the `.xlraw.json` sidecar beside its trace. It contains channel settings and relative report times. The viewer omits decoded payloads and still contains raw samples from which vessel data can be recovered. Keep captures and generated HTML private.
+
+At 2,400 records per second the trace uses 19,200 bytes/s. Each little-endian eight-byte record has this layout.
+
+| Byte offset | Type | Value |
+|---:|---|---|
+| 0 | uint32 | DIO2 levels, earliest at bit 0 |
+| 4 | uint8 | RSSI register count, multiply by −0.5 for uncalibrated dBm |
+| 5 | int16 | Frequency error register, multiply by 32,000,000 / 524,288 for Hz |
+| 7 | uint8 | DMA words waiting behind this one when the telemetry was read |
+
+A nonzero backlog indicates late telemetry. DIO2 timing comes from the hardware sampler. A DMA overrun or missing USB block invalidates the capture.
 
 ## Decoder and tests
 

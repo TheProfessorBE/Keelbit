@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class TestDocs(unittest.TestCase):
     def test_links(self):
-        for doc in (ROOT / 'README.md', *ROOT.glob('*/README.md'), *ROOT.glob('docs/*.md')):
+        for doc in (ROOT / 'README.md', ROOT / 'AGENTS.md', *ROOT.glob('*/README.md'), *ROOT.glob('docs/*.md')):
             for url in re.findall(r'\]\(([^)]+)\)', doc.read_text(encoding='utf-8')):
                 link = urlsplit(url)
                 if link.scheme:
@@ -47,11 +47,17 @@ class TestDocs(unittest.TestCase):
             self.assertEqual(int(row['seconds']) * 76800, int(row['samples']))
             self.assertEqual(row['live_messages'], row['replay_messages'])
             self.assertEqual(int(row['sample_gaps']), 0)
-        self.assertEqual(sum(int(r['live_messages']) for r in rows),109)
-        self.assertEqual(sum(int(r['samples']) for r in rows),64512000)
-        paired, = [r for r in rows if r['run'] == 'A_paired']
-        self.assertEqual(paired['channel'], 'A')
-        self.assertAlmostEqual(100*int(paired['live_messages'])/int(paired['ais_catcher_same_channel']),23.8,places=1)
+        self.assertEqual(sum(int(r['live_messages']) for r in rows),154)
+        self.assertEqual(sum(int(r['samples']) for r in rows),110592000)
+        with (ROOT/'docs'/'minutes.csv').open(encoding='utf-8', newline='') as f:
+            minutes = list(csv.DictReader(f))
+        self.assertEqual([int(r['minute']) for r in minutes], list(range(1,11)))
+        for ch,percent in [('A',23.8),('B',14.0)]:
+            paired, = [r for r in rows if r['run'] == ch+'_paired']
+            self.assertEqual(paired['channel'], ch)
+            count = int(paired['live_messages'])
+            self.assertEqual(sum(int(r[ch+'_wire_messages']) for r in minutes), count)
+            self.assertAlmostEqual(100*count/int(paired['ais_catcher_same_channel']),percent,places=1)
 
 
 if __name__ == '__main__':

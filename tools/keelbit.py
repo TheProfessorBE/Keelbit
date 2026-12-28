@@ -3,6 +3,9 @@
 import argparse
 from getpass import getpass
 import ipaddress
+import json
+import re
+import socket
 from pathlib import Path
 import time
 import zlib
@@ -19,9 +22,9 @@ def network(ssid,password,host,port):
 
 
 def line(dev,timeout=4):
-    stop=time.monotonic()+timeout
+    stop=None if timeout is None else time.monotonic()+timeout
     pending=b''
-    while time.monotonic()<stop:
+    while stop is None or time.monotonic()<stop:
         pending+=dev.read_until(b'\n',600)
         if len(pending)>600:raise ValueError('Serial line too long')
         if pending.endswith(b'\n'):
@@ -35,6 +38,52 @@ def request(dev,cmd,prefix):
         if raw.startswith(b'ERR'):raise RuntimeError('Command rejected by board')
         if raw.startswith(prefix):return raw
     raise TimeoutError('No matching board reply. Check port, firmware and USB cable.')
+
+
+def sentence(raw):
+    """Validate a complete USB sentence. Return bytes with CRLF or None."""
+    if len(raw)>80 or not raw.startswith(b'!AIVDM,'):
+        return None
+    body,sep,crc=raw[1:].partition(b'*')
+    if not sep or re.fullmatch(b'[0-9A-Fa-f]{2}',crc) is None:
+        return None
+    check=0
+    for octet in body:
+        check^=octet
+    if check!=int(crc,16):
+        return None
+    fields=body.split(b',')
+    if len(fields)!=7:
+        return None
+    _,parts,index,seq,channel,data,padding=fields
+    if (re.fullmatch(b'[1-9]',parts) is None or re.fullmatch(b'[1-9]',index) is None
+            or index>parts or channel not in (b'A',b'B')
+            or re.fullmatch(b'[0-9]?',seq) is None or (parts!=b'1' and not seq)
+            or re.fullmatch(rb'[0-W\x60-w]{1,60}',data) is None
+            or re.fullmatch(b'[0-5]',padding) is None or (index!=parts and padding!=b'0')):
+        return None
+    return raw+b'\r\n'
+
+
+def bridge(dev,port,seconds=None):
+    """Only forward to AIS-catcher on this computer. Never forward diagnostics."""
+    if not 1<=port<=65535:
+        raise ValueError('Choose a local UDP port between 1 and 65535')
+    forwarded=ignored=0
+    with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sender:
+        print(f'Forwarding validated AIVDM to 127.0.0.1:{port} (Ctrl+C to stop)',flush=True)
+        try:
+            for raw in line(dev,seconds):
+                packet=sentence(raw)
+                if packet is None:
+                    ignored+=int(raw.startswith(b'!'))
+                    continue
+                sender.sendto(packet,('127.0.0.1',port))
+                forwarded+=1
+        except KeyboardInterrupt:
+            pass
+    print(f'{forwarded} NMEA lines forwarded, {ignored} invalid lines ignored')
+    return forwarded,ignored
 
 
 def capture(dev,path,seconds):
@@ -55,29 +104,73 @@ def capture(dev,path,seconds):
     print(header.decode(),path)
 
 
-def rp_capture(dev,path,seconds):
-    if path.exists():raise FileExistsError(path)
-    # Retain bit samples only. The optional RSSI/FEI trace has its own tool.
-    request(dev,'T1',b'XL1,')
+def trace_lines(dev,timeout):
+    """Read 100 telemetry lines/s in chunks. A USB read may contain split records."""
+    deadline=time.monotonic()+timeout
+    pending=bytearray()
+    while time.monotonic()<deadline:
+        chunk=dev.read(max(1,min(8192,dev.in_waiting)))
+        if not chunk:
+            raise TimeoutError('RP2040 telemetry stopped')
+        pending.extend(chunk)
+        while b'\n' in pending:
+            end=pending.index(b'\n')
+            if end>600:raise ValueError('Serial line too long')
+            record=bytes(pending[:end]).rstrip(b'\r')
+            del pending[:end+1]
+            yield record
+        if len(pending)>600:raise ValueError('Serial line too long')
+
+
+def rp_capture(dev,path,seconds,trace=False):
+    """RP2040 can include RSSI and FEI readings alongside lossless DIO2."""
+    info=path.with_name(path.name+'.json')
+    if path.exists() or (trace and info.exists()):
+        raise FileExistsError('Choose a new recording name')
+    start=request(dev,'T1',b'XL1,')
     buf=bytearray()
     expect=None
+    reports=[]
+    blocks=0
     try:
-        for record in line(dev,seconds+5):
-            if not record.startswith(b'T,'):continue
+        for record in trace_lines(dev,seconds+5):
+            if record.startswith(b'!AIVDM,'):
+                if sentence(record) and record.split(b',')[1]==record.split(b',')[2]:
+                    reports.append(blocks*10)
+                continue
+            if not record.startswith(b'T,'):
+                raise ValueError('Invalid trace response')
             _,num,payload=record.split(b',')
+            if not num.isdigit() or len(payload)!=384:raise ValueError('Truncated trace record')
             offset=int(num)
             block=bytes.fromhex(payload.decode())
             if len(block)!=192 or (expect is not None and expect!=offset):
                 raise ValueError('Missing or damaged trace data')
-            expect=offset+24
-            buf.extend(b''.join(block[j:j+4] for j in range(0,192,8)))
-            if len(buf)>=seconds*9600:break
+            expect=(offset+24)&0xffffffff
+            if trace:
+                buf.extend(block)
+            else:
+                buf.extend(b''.join(block[j:j+4] for j in range(0,192,8)))
+            blocks+=1
+            if blocks>=seconds*100:
+                break
     finally:
         status=request(dev,'T0',b'XL1,')
-    stats=dict(field.split('=',1) for field in status.decode().split(',')[1:])
-    if len(buf)!=seconds*9600 or int(stats['gaps']):raise ValueError('Discontinuous recording discarded')
-    with path.open('xb') as f:f.write(buf)
-    print(len(buf)*8,'samples',path)
+    def fields(raw):
+        return dict(field.split('=',1) for field in raw.decode().split(',')[1:])
+    before,after=fields(start),fields(status)
+    if blocks!=seconds*100 or int(after['gaps']) or int(before['gaps']):
+        raise ValueError('Discontinuous recording discarded')
+    if trace:
+        meta={'sample_rate':76800,'channel':before['ch'],'frequency_hz':int(before['hz']),
+              'bandwidth':int(before['bw']),'seconds':seconds,'report_ms':reports,
+              'format':'xlraw-v1','record_bytes':8}
+        with info.open('x',encoding='utf-8') as f:
+            json.dump(meta,f,indent=2)
+            f.write('\n')
+    with path.open('xb') as f:
+        f.write(buf)
+    print(blocks*768,'samples',path)
 
 
 def main():
@@ -86,6 +179,9 @@ def main():
     p.add_argument('--port',required=True,help='USB serial port, e.g. COM7 or /dev/ttyACM0')
     sub=p.add_subparsers(dest='operation',required=True)
     for name in ('status','forget','save','listen'):sub.add_parser(name)
+    local=sub.add_parser('bridge',help='Forward valid USB sentences to local AIS-catcher')
+    local.add_argument('--udp-port',default=10110,type=int)
+    local.add_argument('--seconds',type=int,help='Forward for a limited time')
     wifi=sub.add_parser('wifi')
     wifi.add_argument('ssid');wifi.add_argument('destination')
     wifi.add_argument('--udp-port',default=10110,type=int)
@@ -94,24 +190,35 @@ def main():
     tune.add_argument('offset',type=int);tune.add_argument('--bw',type=int,choices=[10,12,16,21],default=10)
     rec=sub.add_parser('record')
     rec.add_argument('path',type=Path);rec.add_argument('--seconds',default=10,type=int)
+    rec.add_argument('--trace',action='store_true',help='RP2040 only. Include telemetry in a .xlraw file')
     args=p.parse_args()
     action=args.operation
-    if action=='record' and not 1<=args.seconds<=300:p.error('Choose 1..300 seconds')
+    if action=='record' and not 1<=args.seconds<=3600:p.error('Choose 1..3600 seconds')
     if action=='tune' and abs(args.offset)>8000:p.error('Limit is ±8000 Hz')
+    if action=='bridge' and args.seconds is not None and args.seconds<=0:p.error('Choose a positive duration')
+    if action=='record' and (args.path.suffix.lower()=='.xlraw')!=args.trace:
+        p.error('Use the .xlraw extension with --trace, and .raw for plain samples')
     with serial.Serial(args.port,115200,timeout=.55,write_timeout=2) as dev:
         time.sleep(.35)
         status=request(dev,'STATUS',(b'KB1 ',b'XL1,'))
         rp=status.startswith(b'XL1,')
         if rp and action in ('wifi','forget','save'):p.error('This command requires an ESP32-C3')
         if action=='status':print(status.decode());return
+        if action=='bridge':
+            bridge(dev,args.udp_port,args.seconds)
+            return
         if action=='listen':
             try:
-                while True:
-                    for raw in line(dev):
-                        if raw.startswith(b'!AIVDM,'):print(raw.decode(),flush=True)
-            except KeyboardInterrupt:return
+                for raw in line(dev,None):
+                    if sentence(raw):print(raw.decode(),flush=True)
+            except KeyboardInterrupt:
+                pass
+            return
         if action=='record':
-            (rp_capture if rp else capture)(dev,args.path,args.seconds)
+            if not rp and args.seconds>300:p.error('ESP32-C3 recordings are limited to 300 seconds')
+            if not rp and args.trace:p.error('--trace requires an RP2040')
+            if rp:rp_capture(dev,args.path,args.seconds,trace=args.trace)
+            else:capture(dev,args.path,args.seconds)
             return
         if action=='wifi':
             cmd=network(args.ssid,getpass('Wi-Fi password: '),args.destination,args.udp_port)

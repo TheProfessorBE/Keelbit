@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Keelbit · Burst inspector</title>
+<style>
+:root{color-scheme:light dark;--bg:#edf2f3;--paper:#fff;--ink:#112f41;--text:#496275;--grid:#dce6e8;--line:#cbd9de;--teal:#007668;--blue:#305198;--orange:#b44720;--tint:#e1f3ef;--mist:#f5f8f9}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1c25;--paper:#142933;--ink:#ecf5f8;--text:#b1c7d0;--grid:#294751;--line:#345362;--teal:#50d7bb;--blue:#99b6ff;--orange:#ffab7b;--tint:#1d4749;--mist:#192f3b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1120px,100%);margin:0 auto;padding:24px clamp(12px,3vw,34px)}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,31px);letter-spacing:-.8px}h2{font-size:17px}
+header,.row,.group,.stats{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+header,.row{justify-content:space-between}
+header{margin-bottom:20px}
+.logo{width:46px;color:var(--teal)}
+.subtle,footer{font-size:13px;color:var(--text)}
+.private{font-size:12px;color:var(--teal);font-weight:650;letter-spacing:.03em}
+section{padding:clamp(12px,2.1vw,22px);background:var(--paper);border:1px solid var(--line);border-radius:16px;margin-bottom:14px}
+button,select{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);padding:7px 12px;border-radius:8px;cursor:pointer;min-height:38px;max-width:100%}
+button:hover,select:hover{border-color:var(--teal)}
+button[aria-pressed=true]{color:var(--teal);background:var(--tint);border-color:var(--teal);font-weight:660}
+button:disabled{opacity:.42;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+#runs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px}
+#runs button{font-size:14px}
+#runs button span{display:block;color:var(--text);font-size:12px;font-weight:400}
+.group{gap:7px;max-width:100%}.group label{font-size:13px}
+#summary{font-size:14px;color:var(--text)}
+#whole,#scope{width:100%;display:block;touch-action:pan-y}#whole{height:143px;cursor:crosshair}#scope{height:342px;cursor:crosshair}
+.legend{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--text)}
+.legend strong{margin-right:4px}
+.stats{margin:15px 0 6px;padding:12px 0;gap:12px 26px;border-top:1px solid var(--grid);border-bottom:1px solid var(--grid)}
+.stats div{min-width:85px;flex:1}
+small{display:block;color:var(--text);font-size:12px}
+.stats b{font-size:19px;white-space:nowrap;letter-spacing:-.4px}
+#rawtime{font-size:13px;font-weight:650}
+#cursor{min-height:22px;font:13px/1.6 ui-monospace,Consolas,monospace;color:var(--text)}
+#slide{flex:1;min-width:120px;accent-color:var(--teal);margin:0}
+#run-notes{margin-top:5px}
+#scopehead{padding-top:12px;border-top:1px solid var(--grid);margin-top:10px}
+#scopebox{overflow:hidden}
+[hidden]{display:none!important}
+footer{padding:2px 6px 12px}
+code{word-break:break-word}
+@media(max-width:620px){main{padding-top:15px}.stats{gap:10px}.stats div{min-width:43%}.stats b{font-size:17px}button,select{font-size:14px;min-height:42px}
+#choice{width:100%;display:grid;grid-template-columns:40px minmax(0,1fr) 40px}#choice button{padding:5px}#bursts{width:100%;padding:5px}#slide{flex-basis:100%}#scope{height:338px}#runs button{flex-grow:1}.private{display:none}.row{gap:7px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="group">
+<svg class="logo" viewBox="0 0 50 50" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M25 29V4L41 21H25M6 29H44L34 39H16ZM6 46H44"/></svg>
+<div><h1>Keelbit <span style="font-weight:400">/ Burst inspector</span></h1>
+<p class="subtle">XL1278-SMT &nbsp;·&nbsp; XIAO RP2040 &nbsp;·&nbsp; 76,800 samples/s</p></div>
+</div>
+<span class="private">LOCAL RECORDING &nbsp; / &nbsp; OFFLINE</span>
+</header>
+<section id="empty" hidden><h2>Make a local viewer from a recording</h2><p>Run <code>python tools/scope.py sample.xlraw -o sample.capture.html</code> from the project root. Open the resulting file here.</p></section>
+<div id="loaded" hidden>
+<nav id="runs" aria-label="Recording"></nav>
+<section>
+<div class="row"><h2 id="overview">Signal over time</h2><div id="summary"></div></div>
+<canvas id="whole" aria-label="Peak RSSI over the full capture. Select a burst using the menu below or tap the nearest peak."></canvas>
+<div class="row">
+<div class="legend"><span><strong style="color:var(--blue)">━</strong>Peak RSSI, dBm</span><span><strong style="color:var(--teal)">▼</strong>Valid message</span><span><strong style="color:var(--orange)">○</strong>Selected burst</span></div>
+<p class="subtle">Select a peak to inspect it</p>
+</div>
+</section>
+<section id="scopebox">
+<div class="row">
+<div><h2 id="burstName">Burst detail</h2><p id="proximity" class="subtle"></p></div>
+<div class="group" id="choice">
+<button id="prev" type="button" aria-label="Previous burst">←</button>
+<select id="bursts" aria-label="Burst time and signal level"></select>
+<button id="next" type="button" aria-label="Next burst">→</button>
+</div>
+</div>
+<div class="stats" aria-live="polite">
+<div><small>Duration</small><b id="duration"></b></div>
+<div><small>Peak RSSI</small><b id="peak"></b></div>
+<div><small>Mean frequency error</small><b id="error"></b></div>
+<div><small>DIO2 high</small><b id="high"></b></div>
+</div>
+<canvas id="scope" aria-label="Aligned signal strength, frequency error and raw binary samples over time relative to the burst start"></canvas>
+<div id="cursor">Move over the traces to read samples</div>
+<div id="scopehead" class="row">
+<div class="group" id="scales" aria-label="Time window">
+<button type="button" data-span="0" aria-pressed="true">Full burst</button>
+<button type="button" data-span="5" aria-pressed="false">5 ms</button>
+<button type="button" data-span="1" aria-pressed="false">1 ms</button>
+</div>
+<label for="slide" id="rawtime">Time from rise (ms)</label>
+<input aria-label="Start of detail window" id="slide" type="range" min="0" max="0" step="1" value="0" disabled>
+</div>
+<p id="run-notes" class="subtle"></p>
+</section>
+<footer>Signal levels are uncalibrated. A burst is a rise in power, and can be interference. The triangle marks a frame that passed the onboard CRC. Report times have 10 ms resolution. Keep this file private because its raw samples can reveal vessel data.</footer>
+</div>
+</main>
+<script>
+'use strict';
+const recordings=/*RECORDINGS*/[];
+const el=id=>document.getElementById(id);
+const fmt=(n,d=0)=>(n>0?'+':'')+n.toFixed(d);
+const css=name=>getComputedStyle(document.documentElement).getPropertyValue('--'+name).trim();
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,hi));
+let idx=0, selected=0, span=0, sample=0, doc, windowData, decoded, cursor=null;
+const side=47,right=16;
+function plot(node){
+  const w=Math.round(node.getBoundingClientRect().width), h=node.clientHeight;
+  const scale=Math.min(3,window.devicePixelRatio || 1);
+  node.width=w*scale;node.height=h*scale;
+  const g=node.getContext('2d');
+  g.scale(scale,scale);
+  g.lineJoin='round';
+  g.font='12px system-ui, sans-serif';
+  return {g,w,h,len:w-side-right};
+}
+function label(g,value,x,y,align='left',color='text'){
+  g.fillStyle=css(color);g.textAlign=align;g.fillText(value,x,y);
+}
+function segment(g,x,y,x2,y2,c='grid',width=1){
+  g.strokeStyle=css(c);g.lineWidth=width;g.beginPath();g.moveTo(x,y);g.lineTo(x2,y2);g.stroke();
+}
+function ygrid(g,w,top,height,lo,hi,ticks){
+  const y=v=>top+height*(1-(clamp(v,lo,hi)-lo)/(hi-lo));
+  ticks.forEach(v=>{
+    segment(g,side,y(v),w-right,y(v));
+    label(g,v,side-8,y(v)+4,'right');
+  });
+  return y;
+}
+function timeline(){
+  const {g,w,len}=plot(el('whole'));
+  const r=doc;
+  const x=s=>side+s/r.seconds*len;
+  const max=-Math.min(...r.peaks)/2;
+  const lower=Math.floor((r.floor-3)/10)*10, upper=Math.ceil((max+1)/10)*10;
+  const ticks=Array.from({length:Math.floor((upper-lower)/10)+1},(_,i)=>lower+i*10);
+  const y=ygrid(g,w,24,85,lower,upper,ticks.filter((v,i)=>i%Math.ceil(ticks.length/5)===0));
+  g.strokeStyle=css('blue');g.lineWidth=1.15;g.beginPath();
+  r.peaks.forEach((v,i)=>g.lineTo(x(i*r.step/2400),y(-v/2)));
+  g.stroke();
+  g.fillStyle=css('teal');
+  r.hits.forEach(ms=>{
+    const a=x(ms/1000);g.beginPath();g.moveTo(a-4,9);g.lineTo(a+4,9);g.lineTo(a,17);g.fill();
+  });
+  const a=x(windowData.s/2400);
+  segment(g,a,21,a,109,'orange',1);
+  const bin=Math.floor(windowData.s/r.step);
+  g.beginPath();g.arc(a,y(-r.peaks[bin]/2),5,0,Math.PI*2);g.strokeStyle=css('orange');g.lineWidth=2;g.stroke();
+  const n=w>580?6:3;
+  for(let i=0;i<=n;i++){
+    const t=i*r.seconds/n;
+    label(g,Number(t.toFixed(2))+' s',x(t),132,i===n?'right':i===0?'left':'center');
+  }
+}
+function bounds(){
+  const length=windowData.r.length*32;
+  const start=span ? sample : 0;
+  return [start,span ? Math.min(length,start+Math.round(span*76.8)) : length];
+}
+function detail(){
+  const {g,w,len}=plot(el('scope'));
+  const r=windowData, [a,b]=bounds(), origin=r.left*32;
+  const x=i=>side+len*(i-a)/(b-a);
+  const t=i=>(i-origin)/76.8;
+  const rssi=r.r.map(z=>-z/2), fei=r.f.map(z=>z*32e3/524288);
+  const highR=Math.max(-80,Math.ceil(Math.max(...rssi)/5)*5);
+  const lowR=Math.min(-115,Math.floor(Math.min(...rssi)/5)*5);
+  const maxF=Math.ceil(Math.max(6,...fei.map(Math.abs)));
+  const ry=ygrid(g,w,32,63,lowR,highR,[lowR,Math.round((highR+lowR)/2),highR]);
+  const fy=ygrid(g,w,140,66,-maxF,maxF,[-maxF,0,maxF]);
+  const dy=ygrid(g,w,253,45,0,1,[0,1]);
+  const n=w>720?8:w>460?5:3;
+  for(let i=0;i<=n;i++){
+    const u=a+i*(b-a)/n, px=x(u);
+    for(const [top,bot] of [[32,95],[140,206],[253,298]])segment(g,px,top,px,bot);
+    label(g,t(u).toFixed(span?2:1),px,323,i===0?'left':i===n?'right':'center');
+  }
+  g.save();
+  g.beginPath();g.rect(side,24,len,285);g.clip();
+  const sx=x(origin),ex=x(origin+(r.e-r.s)*32);
+  g.fillStyle=css('teal');g.globalAlpha=.065;
+  for(const [top,h] of [[32,63],[140,66],[253,45]])g.fillRect(sx,top,ex-sx,h);
+  g.globalAlpha=1;
+  for(const [values,y,c] of [[rssi,ry,'blue'],[fei,fy,'teal']]){
+    g.beginPath();g.strokeStyle=css(c);g.lineWidth=1.65;
+    values.forEach((v,i)=>g.lineTo(x(i*32),y(v)));g.stroke();
+    if(span){
+      g.fillStyle=css(c);
+      values.forEach((v,i)=>{g.beginPath();g.arc(x(i*32),y(v),2.6,0,Math.PI*2);g.fill()});
+    }
+  }
+  g.beginPath();g.lineWidth=span?1.8:1.04;g.strokeStyle=css('orange');
+  for(let k=a;k<b;k++){
+    const v=decoded[k];
+    if(k===a)g.moveTo(x(k),dy(v));
+    if(k===a || decoded[k-1]!==v)g.lineTo(x(k),dy(v));
+    if(k===b-1 || decoded[k+1]!==v)g.lineTo(x(k+1),dy(v));
+  }
+  g.stroke();g.restore();
+  label(g,'Signal strength (dBm)',side,17,'left','blue');
+  label(g,'Frequency error (kHz)',side,123,'left','teal');
+  label(g,'DIO2 · raw samples',side,235,'left','orange');
+  if(w>410)label(g,(b-a).toLocaleString('en')+' samples',w-right,235,'right');
+  if(cursor!==null){
+    const i=clamp(Math.round(a+cursor*(b-a)),a,b-1), j=i>>5;
+    for(const [top,bot] of [[32,95],[140,206],[253,298]])segment(g,x(i),top,x(i),bot,'ink',1.25);
+    el('cursor').textContent=t(i).toFixed(3)+' ms   ·   '+rssi[j].toFixed(1)+' dBm   ·   '+fmt(fei[j],2)+' kHz   ·   DIO2 '+decoded[i];
+  }else{
+    el('cursor').textContent='Time from rise (ms) · Move over the traces to read samples';
+  }
+  el('rawtime').textContent=span ? 'Start '+t(a).toFixed(2)+' ms' : 'Full window';
+}
+function zoom(value){
+  span=value;
+  const max=Math.max(0,decoded.length-Math.round(76.8*value));
+  sample=value ? Math.min(max,windowData.left*32) : 0;
+  const slider=el('slide');
+  slider.max=span ? max : 0;slider.value=sample;slider.disabled=!span;
+  document.querySelectorAll('#scales button').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.span)===span)));
+  cursor=null;
+  detail();
+}
+function choose(i){
+  selected=i;
+  const r=windowData=doc.windows[i];
+  decoded=new Uint8Array(r.r.length*32);
+  for(let word=0;word<r.r.length;word++){
+    const value=parseInt(r.bits.slice(word*8,word*8+8),16);
+    for(let b=0;b<32;b++)decoded[word*32+b]=(value>>>b)&1;
+  }
+  el('bursts').value=String(i);
+  el('prev').disabled=i===0;el('next').disabled=i===doc.windows.length-1;
+  el('burstName').textContent=(r.fallback?'Peak window':('Burst '+(i+1)+' of '+doc.windows.length))+' · '+(r.s/2400).toFixed(3)+' s';
+  el('proximity').textContent=r.fallback?'No qualifying rise detected':r.near?'A valid message was logged near the end of this burst':'No matching message in the USB log';
+  el('duration').textContent=((r.e-r.s)/2.4).toFixed(2)+' ms';
+  el('peak').textContent=r.peak.toFixed(1)+' dBm';
+  el('error').textContent=fmt(r.fe/1000,2)+' kHz';
+  el('high').textContent=r.pct.toFixed(1)+'%';
+  el('run-notes').textContent='RSSI and frequency sampled at 2.4 kHz · '+r.late+' delayed telemetry readings in this window. DIO2 is sampled independently.';
+  timeline();zoom(span);
+}
+function run(i){
+  idx=i;doc=recordings[i];
+  Array.from(el('runs').children).forEach((btn,j)=>btn.setAttribute('aria-pressed',String(i===j)));
+  el('overview').textContent=(doc.label ? doc.label+' · ' : '')+'Channel '+doc.channel+' · '+fmt(doc.offset)+' Hz';
+  el('summary').textContent=doc.seconds+' s  /  '+doc.hits.length+' valid messages  /  '+doc.bw+' kHz filter';
+  const options=doc.windows.map((w,j)=>new Option((w.s/2400).toFixed(3)+' s  ·  '+w.peak+' dBm'+(w.near?'  ✓':''),j));
+  el('bursts').replaceChildren(...options);
+  choose(doc.best);
+}
+if(recordings.length){
+  el('loaded').hidden=false;
+  recordings.forEach((r,i)=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=(r.label ? r.label+' · ' : '')+r.channel+'  /  '+(r.offset===0?'Nominal':fmt(r.offset)+' Hz');
+    const info=document.createElement('span');
+    info.textContent=r.seconds+' s · '+r.hits.length+' valid';
+    button.append(info);button.addEventListener('click',()=>run(i));
+    el('runs').append(button);
+  });
+  el('runs').hidden=recordings.length===1;
+  el('prev').addEventListener('click',()=>choose(Math.max(0,selected-1)));
+  el('next').addEventListener('click',()=>choose(Math.min(doc.windows.length-1,selected+1)));
+  el('bursts').addEventListener('change',ev=>choose(Number(ev.target.value)));
+  document.querySelectorAll('#scales button').forEach(btn=>btn.addEventListener('click',()=>zoom(Number(btn.dataset.span))));
+  el('slide').addEventListener('input',ev=>{sample=Number(ev.target.value);cursor=null;detail()});
+  function fraction(ev){
+    const box=ev.currentTarget.getBoundingClientRect();
+    return clamp((ev.clientX-box.left-side)/(box.width-side-right),0,1);
+  }
+  el('whole').addEventListener('click',ev=>{
+    const goal=fraction(ev)*doc.seconds*2400;
+    let i=0;
+    for(let j=1;j<doc.windows.length;j++){
+      if(Math.abs(goal-doc.windows[j].s)<Math.abs(goal-doc.windows[i].s))i=j;
+    }
+    choose(i);
+  });
+  el('scope').addEventListener('pointermove',ev=>{cursor=fraction(ev);detail()});
+  el('scope').addEventListener('pointerleave',()=>{cursor=null;detail()});
+  el('scope').addEventListener('pointerdown',ev=>{cursor=fraction(ev);detail()});
+  run(0);
+  const draw=()=>{timeline();detail()};
+  new ResizeObserver(draw).observe(el('scopebox'));
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+}else el('empty').hidden=false;
+</script>
+</body>
+</html>
