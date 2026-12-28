@@ -28,7 +28,7 @@ class TestDocs(unittest.TestCase):
                     self.assertIn(link.fragment, anchors, url)
 
     def test_figures(self):
-        for stem in ('board','case-pair','case-exploded','reception','tuning'):
+        for stem in ('board','case-pair','case-exploded','reception','tuning','antennas'):
             with (ROOT/'docs'/(stem+'.png')).open('rb') as f:
                 self.assertEqual(f.read(8), b'\x89PNG\r\n\x1a\n')
                 while True:
@@ -39,6 +39,21 @@ class TestDocs(unittest.TestCase):
                         self.assertGreaterEqual(int.from_bytes(data[:4],'big'),1200)
                     if kind == b'IEND':
                         break
+
+    def test_antennas(self):
+        with (ROOT/'docs'/'antennas.csv').open(encoding='utf-8', newline='') as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual([r['antenna'] for r in rows], ['wire_45cm', 'external_ais'])
+        self.assertEqual([int(r['live_messages']) for r in rows], [80, 82])
+        for r in rows:
+            self.assertEqual(int(r['seconds']), 537)
+            self.assertEqual(int(r['samples']), 537*76800)
+            self.assertEqual(int(r['sample_gaps']), 0)
+            self.assertEqual(r['live_messages'], r['replay_messages'])
+            counts = ['vessel_positions', 'base_reports', 'static_binary']
+            self.assertEqual(sum(int(r[k]) for k in counts), int(r['live_messages']))
+            self.assertLessEqual(int(r['position_senders']), int(r['vessel_positions']))
+            self.assertLessEqual(int(r['base_senders']), int(r['base_reports']))
 
     def test_measurements(self):
         with (ROOT/'docs'/'measurements.csv').open(encoding='utf-8', newline='') as f:

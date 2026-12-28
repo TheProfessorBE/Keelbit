@@ -20,6 +20,8 @@
 
 A separate AIS-catcher installation counted **370 on A** during the A run and **322 on B** during the B run. The bars compare the same channel in each window. The shaded reference areas include both channels. Antennas, locations and traffic differed, so these counts cannot predict sensitivity or range.
 
+A later [external antenna test](docs/results.md#wire-and-external-antenna) heard six vessels reporting positions, up from four with the wire. The two runs had almost the same total count. Twenty of the 82 reports on the external antenna came from one shore station.
+
 [Read the test method](docs/results.md) · [Download measurements](docs/measurements.csv) · [Counts per minute](docs/minutes.csv)
 
 River geometry © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
@@ -38,7 +40,7 @@ The low-cost version uses the XIAO's USB-C connector for power and a piece of wi
 | Print a case | [Base](enclosure/base.stl) · [Wire lid](enclosure/lid-wire.stl) · [Right-angle SMA lid](enclosure/lid-sma.stl) · [STEP files and exploded view](enclosure) |
 | Flash the controller | [ESP32C3 Wi-Fi](firmware/Keelbit) · [RP2040 USB](firmware/KeelbitRP2040) · [Build and setup](docs/firmware.md) |
 
-Use the **standard headerless XIAO ESP32C3** and check the XL1278-SMT pad layout before ordering. The radio in the prototype was sold for 433 MHz. Other modules with the same chip can have very different matching networks and footprints. The short VHF feed and ground vias on the carrier cannot fix a poorly matched radio.
+Use the **standard headerless XIAO ESP32C3** and check the XL1278-SMT pad layout before ordering. The prototype radio carries **both 433M and 169M labels**. It was sold as 433 MHz. Its RF matching remains unverified. [Check the radio variant](docs/parts.md#which-radio-variant) before buying. Budget [about 0.5 W at USB](hardware#estimated-usb-power) for continuous Wi-Fi operation pending measurement.
 
 ## How it works
 

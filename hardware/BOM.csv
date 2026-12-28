@@ -1,6 +1,6 @@
 Reference,Quantity,Description,Package or example,Build,Notes
 U1,1,Seeed Studio XIAO ESP32C3,113991054,Wi-Fi,Standard headerless module with 2.4 GHz antenna and USB-C
-U2,1,XL1278-SMT SX1278,12 control pads at 1.27 mm pitch plus RF pair,All,Check physical layout and DIO2 access before ordering
+U2,1,XL1278-SMT SX1278,12 control pads at 1.27 mm pitch plus RF pair,All,Verify pad layout and DIO2. Both 433M and 169M labels appear on the test board. RF matching unknown. See docs/parts.md
 C1,1,100 nF 10 V or higher X7R,0805 imperial 2012 metric,All,Place nearest U2 pin 5
 C2,1,10 uF 10 V or higher X5R or X7R,0805 imperial 2012 metric,All,Local supply reservoir
 R1,1,10 kohm 1 percent,0805 imperial 2012 metric,All,NSS pull-up

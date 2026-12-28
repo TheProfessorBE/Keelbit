@@ -33,6 +33,38 @@ The reference was polled every two seconds. We kept fresh positions, dropping re
 
 River geometry © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
 
+## Wire and external antenna
+
+![Cumulative channel A counts over 537 seconds each. The 45 cm wire yielded 80 reports and the external AIS antenna 82, including 20 from one base station.](antennas.png)
+
+We compared the first **537 seconds** of two channel A recordings on the wired RP2040. The wire window is part of the ten-minute A recording above. For the later trial we moved the existing AIS antenna from the reference receiver to the XL1278 via an SMA cable. The reference was therefore unavailable. The trial ended before a channel B measurement. [Download the comparison](antennas.csv).
+
+| Live result | 45 cm indoor wire | External AIS antenna |
+|---|---:|---:|
+| Valid messages | 80 | 82 |
+| Vessel position reports | 75 | 59 |
+| Distinct vessels reporting positions | 4 | 6 |
+| Base station reports | 0 | 20 |
+| Static and binary messages | 5 | 3 |
+| Tuning correction | +2,990 Hz | +2,908 Hz |
+| Median residual near decoded bursts | +57 Hz | −85 Hz |
+| Sample gaps | 0 | 0 |
+
+All 20 [type 4 reports](https://www.navcen.uscg.gov/ais-base-station-report-message4-coordinated-universal-time-date-mesponse-message11) came from one shore station reporting UTC and its position. Three of the vessel identifiers appeared in both windows. The external antenna heard more distinct vessels and fewer vessel positions. Traffic changed between recordings, so the two-message difference cannot establish the better antenna. The firmware decoder reproduced all 162 messages byte for byte from the two sets of 41,241,600 samples.
+
+**Tuning.** We let the tuner reacquire after connecting the external antenna. The two requested corrections round to adjacent synthesizer steps, about 61 Hz apart. The measured residuals are small compared with the tuner's 425 Hz adjustment threshold. Retuning alone looks unlikely to explain the gap.
+
+<details>
+<summary>How the frequency errors were estimated</summary>
+
+Using the [viewer](../tools/scope.py) energy detector, we kept bursts 17–31 ms long. We dropped the first and last five telemetry records per burst and excluded late readings. We required at least 20 remaining readings, each within ±12 kHz. There were 116 such windows with the wire and 246 with the external antenna. A rise in energy alone cannot establish that an AIS frame was present. Of these windows, 78 and 81 respectively ended close to a logged report. The table gives the median of those windows' mean frequency errors. The 10 ms USB timestamps permit only approximate association. RSSI is uncalibrated.
+
+</details>
+
+**Gain.** Both runs used manual G1, the highest documented LNA gain, with automatic gain disabled. The [SX1278 register table](https://uelectronics.com/wp-content/uploads/2026/01/SX1278-Datasheet.pdf#page=95) gives progressively less gain for G2 through G6. The high-band boost setting does not apply at 162 MHz. A controlled trial at G2 (6 dB lower) could check for overload on the external feed.
+
+**What would separate the causes?** Replay the same samples to isolate decoder changes. Compare receivers simultaneously on a common antenna through a suitable 50 Ω splitter, exchange splitter ports and repeat on each channel. Compare an XL1278 and a known VHF front end with the same decoder settings. Measuring sensitivity under controlled conditions is the way to quantify a matching loss. The [two labels on this module](parts.md#which-radio-variant) alone cannot do that.
+
 ## What the tuner changed
 
 ![Nominal and corrected channel A measurements showing RSSI, frequency error and raw DIO2 levels](tuning.png)

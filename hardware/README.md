@@ -11,7 +11,7 @@ A2 is an **unbuilt prototype** with a right-angle SMA jack opposite USB-C. Use t
 1. Print the [A4 template](../docs/fit-check.pdf) at 100%. Measure the 50 mm line. Lay the two modules on the small drawing with components facing up. Confirm every contact reaches its own pad and the USB-C receptacle overhangs the left edge.
 2. U1 takes the standard headerless XIAO ESP32C3. Check D0 at lower left and 5V at upper left. The two rows run horizontally. Leave the underside battery pads free of solder. A C3 SuperMini, OLED board or a XIAO Plus has different mechanical requirements.
 3. U2 takes the blue **XL1278-SMT**. A2 assumes a 16.5 × 17 mm body in this orientation. The twelve contacts on the left span 13.97 mm between the outer centres. On the right, the **upper** contact is ANT and the one below it is RF ground. Compare the printed labels on the back of your part to the enlarged drawing. Check ground continuity with power removed. An RF matching network can give misleading DC readings at ANT.
-4. The listing frequency alone does not establish compatibility. The test module came from a nominal 433 MHz listing. Tuning the chip to 162 MHz does not retune the matching network on the module. Reception varies with the front end and crystal. A 169 MHz variant with the same pinout would be an interesting experiment.
+4. Check the [433M and 169M markings](../docs/parts.md#which-radio-variant). Our module was sold for 433 MHz and has both labels. The actual component set is unverified. Automatic tuning adjusts the oscillator correction. It cannot change the matching network.
 
 | U2 pin | Marking | Connection | ESP32C3 | RP2040 bench |
 |---:|---|---|---|---|
@@ -57,6 +57,21 @@ Review [JLCPCB's KiCad export instructions](https://jlcpcb.com/help/article/how-
 J1 follows the [BAT Wireless BWSMA-KWE-Z001 drawing, page 6](https://evelta.com/content/datasheets/503-BWSMA-KWE-Z001.pdf#page=6). The centre pin sits 4.20 mm from the right PCB edge. The mating axis is 6.40 mm above the board. The tip extends 7.30 mm beyond the board and 4.95 mm past the outside of the case. Verify a replacement against the template, including its **five pins, height and length**. The square pattern accepts several orientations. Point the socket in the direction of the silkscreen arrow and solder all four shield pins.
 
 For the wired prototype, remove USB power and the wire whip before attaching a short 50 Ω pigtail. Connect the centre conductor to U2 ANT and the braid to the RF ground pad immediately beside it. Keep exposed leads short and provide strain relief. Use a dedicated, DC-free receive antenna. Keep bias-tee power and transmitter feeds away from the receiver.
+
+## Estimated USB power
+
+Allow **0.5 W average** for the Wi-Fi build when planning a continuous installation. The following estimates assume 5 V at USB-C, one radio in continuous FSK receive, a passive antenna and no battery charging. They exclude the wall adapter, any powered antenna accessories and the computer running AIS-catcher. No USB current measurements have been made.
+
+| Controller and radio | Typical current used for estimate | At 5 V USB | Energy per day |
+|---|---:|---:|---:|
+| XIAO RP2040 + XL1278, USB only | 28.9 + 12 ≈ 41 mA | 0.20 W | 4.9 Wh |
+| XIAO ESP32C3 + XL1278, Wi-Fi active | 75 + 12 ≈ 87 mA | 0.44 W | 10.4 Wh |
+
+Seeed lists [28.9 mA for the RP2040 board](https://files.seeedstudio.com/wiki/XIAO/Seeed-Studio-XIAO-Series-SOM-Datasheet.pdf#page=15) and [75 mA with Wi-Fi active on the C3](https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/). The [SX1278 FSK table](https://uelectronics.com/wp-content/uploads/2026/01/SX1278-Datasheet.pdf#page=14) gives 12 mA typical in receive on the low bands. With the XIAO's linear regulator the current added at USB is approximately the radio current. Actual draw varies with workload, board revision, Wi-Fi power saving and retries.
+
+Use a 5 V USB supply with headroom, for example 1 A. [Espressif lists Wi-Fi transmit peaks up to 335 mA](https://documentation.espressif.com/esp32-c3_datasheet_en.pdf#page=57) for the chip. Only Wi-Fi transmits. The VHF receiver listens continuously even between AIS messages.
+
+To measure a build, use a USB power meter that passes data. Record energy for at least 30 minutes after tuning settles, then divide Wh by hours. Compare USB-only and connected Wi-Fi runs with the same controller, antenna and channel. Record reconnects and sample gaps. A slow meter can miss current peaks.
 
 ## VHF layout
 

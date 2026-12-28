@@ -1,0 +1,3 @@
+antenna,channel,seconds,samples,sample_gaps,offset_hz,lna_gain,near_bursts,median_residual_hz,median_rssi_dbm_uncalibrated,live_messages,replay_messages,vessel_positions,position_senders,base_reports,base_senders,static_binary
+wire_45cm,A,537,41241600,0,2990,G1,78,57,-108.5,80,80,75,4,0,0,5
+external_ais,A,537,41241600,0,2908,G1,81,-85,-114.5,82,82,59,6,20,1,3

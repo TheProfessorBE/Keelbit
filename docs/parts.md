@@ -30,6 +30,24 @@ The last two costs are planning allowances for a shared PCB order and parts boug
 
 The [Seeed store](https://www.seeedstudio.com/Seeed-XIAO-ESP32C3-p-5431.html) also sells part **113991054**. On the linked AliExpress listing the cheapest default variant was **7-Pin(5pcs)**, a set of headers. Select **1pc** and check for the controller and antenna in the photos.
 
+## Which radio variant?
+
+The back of the blue **XL1278-SMT** we tested has two boxes, `433M` and `169M`. Neither has a clear selection mark in the photo. The [HALJIA listing](https://www.amazon.com.be/dp/B079DKVTBJ) sold it as 433 MHz. **The fitted RF matching components are unknown.** Another [433 MHz build](https://clihero.com/blog/diy-meshtastic-node-esp32-jeep/) shows the same two labels.
+
+The markings suggest a common PCB for two component sets. A [retailer lists 169 and 433 MHz](https://futureelectronicsjo.com/928-sx1278-lora-transceiver-module-169m-433mhz.html), but we could not verify a selectable 169 MHz XL1278-SMT part number or its matching network. The [SX1278 chip](https://www.semtech.com/products/wireless-rf/lora-connect/sx1278) can tune to both bands. Reading its ID, locking its synthesizer or decoding a strong signal at 162 MHz tells us little about receive sensitivity.
+
+**Before ordering a 169M sample**, ask the seller for the exact order code, photos of the stocked part on both sides, confirmation that its receive network is populated for VHF and any sensitivity data around 162 MHz. Compare the pad pitch, RF pair and DIO2 with the [A2 template](fit-check.pdf). A 169 MHz design is a promising starting point, but AIS is about 7 MHz lower. Only a test at the actual frequencies will tell us how well it works.
+
+### Other VHF modules to investigate
+
+All three require a different PCB footprint. Keep them out of the A2 order. None has been tested with Keelbit.
+
+| Module | What is documented | What would have to change |
+|---|---|---|
+| [HopeRF RFM98W-169S2](https://www.hoperf.com/uploads/RFM96W-V2.0_1695351477.pdf#page=122) | [3.3 V compatible family](https://www.hoperf.com/modules/lora/RFM98W.html), separate 169 MHz order code | Check the pin map, FSK configuration and supply. No verified single-unit source for the 169S2 variant. |
+| [HopeRF RFM98PW-169S2 at TME](https://www.tme.eu/fr/details/rfm98pw-169s2/modules-rf/hope-microelectronics/) | [159–175 MHz receive range and DIO2/DATA on pin 8](https://www.hoperf.com/uploads/RFM98PW_RFM95PWRFTransmitterandReceiverModuleDatasheetREV1.1_1695351398.pdf#page=4) | The **P** version needs a 5 V supply on pin 5. Pin 9 is a 3.3 V **output**. Keep it separate from the XIAO regulator output. |
+| [Coral RF N540AS-169M](https://www.coralradio.com/en/Si4463/N540AS.html) | Si4463, 160–175 MHz, SPI, 3.3 V typical. The page lists $2. Confirm quantity, price and stock. | New driver using [direct RX on a GPIO](https://www.silabs.com/documents/public/data-sheets/Si4463-61-60-C.pdf#page=25). An [independent AIS receiver](https://github.com/sq2dk/AIS-SI4463) used this chip on different hardware. |
+
 ## What to check in the listing
 
 - **Controller.** Standard 21 × 17.8 mm XIAO ESP32C3, USB-C, no soldered headers. The production board has two rows of seven pads. Include the small 2.4 GHz antenna. SuperMini, OLED, C6 and Plus boards have not been qualified for this design.
