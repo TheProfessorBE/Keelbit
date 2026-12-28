@@ -1,93 +1,83 @@
 # Keelbit
 
-A compact, receive-only AIS receiver for Wi-Fi and USB. A **Seeed XIAO ESP32C3** reads an **XL1278-SMT** radio and sends standard `!AIVDM` sentences to AIS-catcher. A second firmware target runs on the XIAO RP2040 for bench tests over USB.
+**A pocket-sized AIS receiver built from a LoRa module and a XIAO.** Pick one marine AIS channel, decode the bursts on the microcontroller and send standard `!AIVDM` sentences to [AIS-catcher](https://github.com/jvde-github/AIS-catcher) over Wi-Fi or USB.
 
-**Prototype status** • An RP2040, the XL1278-SMT and a 45 cm indoor wire received live, CRC-valid vessel reports on both AIS frequencies, tested one at a time. The ESP32-C3 firmware has been compiled and its decoder tested with real recordings. The ESP32-C3 assembly and Wi-Fi link still need bench validation. Use Keelbit for experiments only. It misses traffic and is unsuitable for navigation or collision avoidance.
+[Build guide](hardware) · [Shop for parts](docs/parts.md) · [Firmware](docs/firmware.md) · [Results](docs/results.md) · [Gerbers](hardware/fab/Keelbit-A1-JLCPCB.zip) · [Print the case](enclosure)
 
-## Radio and wiring
+![Keelbit A1 CAD render showing the closed case next to the populated board in its base](docs/case-pair.png)
 
-The SX1278 runs in continuous FSK receive mode. The chip handles RF filtering and demodulation, while the controller samples the raw DIO2 levels at 76,800 samples/s. No LoRa packets or VHF transmit modes are used. A single radio selects either A (161.975 MHz) or B (162.025 MHz). Simultaneous reception needs a second radio.
+*The proposed Wi-Fi build, rendered from the KiCad board and printable case. The separate Wi-Fi antenna and cable are omitted.*
 
-| XL1278-SMT | XIAO | ESP32C3 GPIO | RP2040 GPIO |
-|---|---|---:|---:|
-| VCC | 3V3 | – | – |
-| GND | GND | – | – |
-| NSS | D2 | 4 | 28 |
-| REST | D3 | 5 | 29 |
-| DIO2 | D4 | 6 | 6 |
-| SLCK | D8 | 8 | 2 |
-| MISO | D9 | 9 | 4 |
-| MOSI | D10 | 10 | 3 |
+> **What works today**
+>
+> A wired XIAO RP2040, an XL1278-SMT and a 45 cm indoor wire decoded live AIS on both channels, one at a time. The XIAO ESP32C3 firmware compiles. The Wi-Fi link, A1 PCB and enclosure still need a physical build and test. Keelbit misses traffic. Use it for experiments only, never for navigation or collision avoidance.
 
-Power through the XIAO USB-C port. The radio uses **3.3 V only**. Fit a 10 kΩ pull-up from NSS to 3V3. This keeps the radio deselected during ESP32-C3 boot when D9 is a strapping pin. Attach the XIAO's separate 2.4 GHz antenna before enabling Wi-Fi. For indoor reception, start with a 45–46 cm vertical wire on the radio ANT pad. On the printed side, text upright and the 12-pad row at the bottom, ANT is the outer square hole at the upper-right corner. The neighboring hole is ground.
+## What can a 45 cm wire hear?
 
-Check the module layout before ordering. The XL1278-SMT board we tested can tune to AIS frequencies, but a board sold for 433 MHz may have poor sensitivity at 162 MHz. Matching parts and crystals vary by batch. A DRF1278F, Ra-02 or generic SX1278 module may have a different footprint or pinout.
+**88 valid AIS messages in ten minutes.** The bench receiver picked up four vessels on the Scheldt. All four also appeared on a separate local AIS-catcher station. The reference counted 370 messages on the same channel in that window.
 
-## Build and configure
+![Ten-minute reception comparison with a close-up of the Keelbit positions on the Scheldt](docs/reception.png)
 
-The sketchbook is [firmware](firmware). In Arduino IDE set it as the sketchbook folder and select the correct XIAO. Alternatively use Arduino CLI with the Espressif ESP32 core 3.0.7 or Earle Philhower's Arduino-Pico 3.8.0 installed.
+The bar chart compares **channel A only**. The reference map includes both channels. The antennas and installations differed. Read [how the map and counts were made](docs/results.md), or download the [measurements as CSV](docs/measurements.csv). River geometry © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
-```sh
-arduino-cli compile --library firmware/libraries/KeelbitCore --fqbn esp32:esp32:XIAO_ESP32C3 firmware/Keelbit
-arduino-cli compile --library firmware/libraries/KeelbitCore --fqbn rp2040:rp2040:seeed_xiao_rp2040 firmware/KeelbitRP2040
-```
+## A parts target under €15
 
-Upload only the sketch for the connected device. On ESP32C3 use USB CDC on boot. USB serial runs at 115200 baud. With Python 3.10+ and pyserial, substitute the actual USB port and LAN address.
+The low-cost version uses the XIAO's USB-C connector for power and a piece of wire for VHF. The radio and controller were listed together for **€10.36** on AliExpress. With a €1 PCB share and €0.30 allowance for passives and wire, the estimate is **€11.66 per receiver**. Shipping, cable, optional SMA jack and case are extra. The [shopping guide](docs/parts.md) includes the exact variants, European suppliers and Amazon links for Belgium, Germany, France, Spain and the US.
+
+![KiCad render of the 58 by 36 millimetre green PCB with the XIAO, XL1278-SMT and optional SMA jack](docs/board.png)
+
+| Get started | Files |
+|---|---|
+| Check your modules | [Print at 100%](docs/fit-check.pdf) · [Pinout](hardware#check-the-modules-first) · [Bill of materials](hardware/BOM.csv) |
+| Order a bare two-layer board | [Download A1 Gerbers and drills](https://github.com/TheProfessorBE/Keelbit/raw/refs/heads/main/hardware/fab/Keelbit-A1-JLCPCB.zip) · [JLCPCB settings](hardware#order-a-prototype) |
+| Edit the design | [KiCad project](hardware/Keelbit.kicad_pro) · [Schematic PDF](docs/schematic.pdf) · [Board layout](hardware/Keelbit.kicad_pcb) |
+| Print a case | [Base](enclosure/base.stl) · [Wire lid](enclosure/lid-wire.stl) · [SMA lid](enclosure/lid-sma.stl) · [STEP files and exploded view](enclosure) |
+| Flash the controller | [ESP32C3 Wi-Fi](firmware/Keelbit) · [RP2040 USB](firmware/KeelbitRP2040) · [Build and setup](docs/firmware.md) |
+
+Use the **standard headerless XIAO ESP32C3** and check the XL1278-SMT pad layout before ordering. The radio in the prototype was sold for 433 MHz. Other modules with the same chip can have very different matching networks and footprints. The short VHF feed and ground vias on the carrier cannot fix a poorly matched radio.
+
+## How it works
+
+The trick is the SX1278's continuous FSK mode. The radio demodulates the signal and exposes a stream of high and low levels on DIO2. The XIAO samples it eight times per bit and checks the frame before outputting a message.
+
+| Stage | What happens |
+|---|---|
+| Tune | Select A at 161.975 MHz or B at 162.025 MHz. One radio covers one channel at a time. |
+| Sample | RP2040 PIO or ESP32C3 I2S captures 76,800 levels per second into DMA buffers. |
+| Decode | The same C++ code on both targets tries eight sample phases and five filter widths. It checks NRZI, HDLC bit stuffing and the AIS frame checksum, then removes duplicate decodes. |
+| Deliver | USB carries NMEA on both targets. The ESP32C3 adds UDP over 2.4 GHz Wi-Fi. The VHF radio stays in receive mode. |
+
+### Why automatic tuning matters
+
+![Paired one-minute recordings, showing the stuck DIO2 output at nominal tuning and useful transitions after a 3 kHz correction](docs/tuning.png)
+
+The highlighted burst in the first recording looked promising until we checked the raw bits. DIO2 was high almost the entire time. A **+3 kHz** correction brought the signal back into the filter, and the next minute yielded six good packets. The tuner now waits for several bursts to agree before changing frequency. A valid decode holds the setting steady. [See the measurements and limits](docs/results.md#what-the-tuner-changed).
+
+## Connect to AIS-catcher
+
+After [flashing the firmware](docs/firmware.md#build-and-configure), substitute your serial port and the IPv4 address of the computer running AIS-catcher. Wi-Fi starts off. The provisioning tool asks for the password over USB.
 
 ```sh
 python -m pip install pyserial
 python tools/keelbit.py --port COM7 status
 python tools/keelbit.py --port COM7 auto A
-python tools/keelbit.py --port COM7 listen
-```
-
-Use Ctrl+C to exit the listener. On the ESP32C3 the following commands provision a 2.4 GHz Wi-Fi station and save tuning preferences. Enter the password at the prompt. Wi-Fi is off on a fresh board. Credentials are sent over USB and stored in ordinary unencrypted flash on the device. Never commit a flash dump. Use `forget` to remove the saved network configuration.
-
-```sh
 python tools/keelbit.py --port COM7 wifi "Your WiFi" 192.0.2.10 --udp-port 10110
-python tools/keelbit.py --port COM7 save
-python tools/keelbit.py --port COM7 status
 ```
 
-Replace the example address with the **computer running AIS-catcher**. Each UDP datagram contains one NMEA sentence and CRLF. On that computer, start a separate local listener for testing.
+On the receiving computer, start a separate [AIS-catcher UDP input](https://jvde-github.github.io/AIS-catcher-docs/configuration/input/udp/) on the matching interface and port.
 
 ```sh
 AIS-catcher -x 192.0.2.10 10110
 ```
 
-See the [AIS-catcher UDP input instructions](https://jvde-github.github.io/AIS-catcher-docs/configuration/input/udp/). Use your LAN interface and a free port, with access restricted to the receiver. UDP input has no authentication. The web dashboard port is unrelated. Leave existing receivers separate when comparing results.
+## Test and contribute
 
-## Tuning and recording
-
-Each fresh board starts on channel A at nominal tuning with automatic correction enabled. The tuner measures frequency error on strong bursts lasting 17–31 ms. Three observations within 550 Hz of their median are required. It waits for quiet, ignores residuals below 425 Hz and inhibits changes for 45 seconds after a valid decode. A change discards in-flight samples. Automatic changes never write flash. In sparse traffic it may take a while to acquire.
-
-```sh
-python tools/keelbit.py --port COM7 auto B
-python tools/keelbit.py --port COM7 tune A 3000 --bw 10
-python tools/keelbit.py --port COM7 record sample.raw --seconds 60
-```
-
-Manual tuning disables automatic adjustment until `auto` is used again. The offset is in Hz and limited to ±8000. +3000 worked for the prototype. Other boards may need a different correction. Bandwidth choices 10, 12, 16 and 21 indicate approximate single-sided bandwidths in kHz.
-
-A recording contains every demodulated digital level, packed chronologically starting at bit 0 of each byte. One second occupies 9,600 bytes. Recording holds the tuning fixed and pauses regular USB output on ESP32-C3. UDP output continues. The radio does not expose RF I/Q samples. Both tools reject discontinuous captures.
-
-## Decoder and tests
-
-The shared C++ decoder uses eight clock phases at 9,600 bit/s and five majority filter widths. It checks training, NRZI transitions, HDLC flags, bit stuffing, the X.25 frame check and message type. Multiple successful phases for a single frame produce only one report. The ESP32-C3 captures with I2S DMA. The RP2040 uses PIO DMA. Test inputs use synthetic payloads and local files. No live station data, network configuration or location is required.
+Run the tests from the project root with Python 3.10+ and a C++17 compiler. No radio, private captures or Wi-Fi credentials are needed.
 
 ```sh
 python -m unittest discover -s tests -v
-c++ -std=c++17 -O2 tests/native.cpp -o replay
-./replay sample.raw A
 ```
 
-The test command works with GCC, Clang or a Visual Studio Developer Prompt. The test executable also accepts a third argument `trace` to replay the bench's 8-byte raw/telemetry records or `i2s` for pre-conversion little-endian 16-bit I2S DMA slots.
+The most useful next result is a physical ESP32C3 board test with Wi-Fi active. Please include the module marking, antenna, channel, correction, duration, valid count and DMA loss counters. Omit credentials, station addresses and vessel identifiers.
 
-## References and licenses
-
-- [Seeed XIAO ESP32C3 pinout and design resources](https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/)
-- [XL1278-SMT archived manufacturer drawing](https://github.com/matburnham/lora-breakout/blob/main/Docs/screencapture-hr-wt-html-products-XL1278-SMT-59-html-2021-02-26-15_49_33.png)
-- [Semtech SX127x data sheet](https://datacapturecontrol.com/docs/datasheets/sx1276-sx1277-sx1278-sx1279-datasheet.pdf)
-- [ESP-IDF I2S for ESP32-C3](https://docs.espressif.com/projects/esp-idf/en/v5.1/esp32c3/api-reference/peripherals/i2s.html)
-
-Software and documentation are under the [MIT license](LICENSE). Original board and mechanical design files are under [CERN-OHL-P-2.0](LICENSES/CERN-OHL-P-2.0.txt). Third-party modules and linked references retain their own licenses.
+[MIT](LICENSE) covers software and original documentation. [CERN-OHL-P-2.0](LICENSES/CERN-OHL-P-2.0.txt) covers the original hardware and enclosure. Third-party designs, data and trademarks retain their respective rights.

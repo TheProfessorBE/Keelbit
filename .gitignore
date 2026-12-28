@@ -29,3 +29,8 @@ __pycache__/
 **/secrets.h
 **/wifi.h
 *.local.*
+/board.glb
+*.decoded.json
+*.trace.json
+*.xlraw.json
+*.capture.html
