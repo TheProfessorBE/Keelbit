@@ -86,7 +86,7 @@ def dataset(path):
     channel = m['channel']
     freq = int(m['frequency_hz'])
     offset = freq - {'A':161975000, 'B':162025000}[channel]
-    filt = {10:10.4,12:12.5,16:15.6,21:20.8}[int(m['bandwidth'])]
+    filt = {5:5.2,6:6.25,8:7.8125,10:10.4,12:12.5,16:15.6,21:20.8}[int(m['bandwidth'])]
     hits = [int(x) for x in m['report_ms'] if 0<=int(x)<=seconds*1000]
     rssi = raw[4::8]
     baseline = statistics.median_low(rssi)

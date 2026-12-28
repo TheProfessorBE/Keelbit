@@ -1,6 +1,8 @@
 # Reception on the Scheldt
 
-[Project overview](../README.md) · [Aggregate data](measurements.csv) · [Firmware and recording](firmware.md)
+[Project overview](../README.md) · [Aggregate data](measurements.csv) · [Firmware and recording](firmware.md) · [Decoder, gain and SPI experiments](experiments.md)
+
+These are the original live results. The [updated decoder](experiments.md#same-bits-more-valid-messages) later recovered 94 reports on A and 54 on B from the two saved ten-minute traces. The map and ratios below preserve what the board delivered at the time.
 
 ## Ten minutes per channel with an indoor wire
 
@@ -59,11 +61,11 @@ All 20 [type 4 reports](https://www.navcen.uscg.gov/ais-base-station-report-mess
 <details>
 <summary>How the frequency errors were estimated</summary>
 
-Using the [viewer](../tools/scope.py) energy detector, we kept bursts 17–31 ms long. We dropped the first and last five telemetry records per burst and excluded late readings. We required at least 20 remaining readings, each within ±12 kHz. There were 116 such windows with the wire and 246 with the external antenna. A rise in energy alone cannot establish that an AIS frame was present. Of these windows, 78 and 81 respectively ended close to a logged report. The table gives the median of those windows' mean frequency errors. The 10 ms USB timestamps permit only approximate association. RSSI is uncalibrated.
+Using the [viewer](../tools/scope.py) energy detector, we kept bursts 17–31 ms long. We dropped the first and last five telemetry records per burst and excluded late readings. We required at least 20 remaining readings, each within ±12 kHz. There were 116 such windows with the wire and 246 with the external antenna. A rise in energy alone cannot establish that an AIS frame was present. Of these windows, 78 and 81 respectively ended close to a logged report. The table gives the median of those windows' mean frequency errors. The 10 ms USB timestamps permit only approximate association. RSSI is uncalibrated. The [SX1278 data sheet](https://uelectronics.com/wp-content/uploads/2026/01/SX1278-Datasheet.pdf) describes frequency error measurement on a preamble. Our averages span modulated traffic, so use them as a tuning heuristic only.
 
 </details>
 
-**Gain.** Both runs used manual G1, the highest documented LNA gain, with automatic gain disabled. The [SX1278 register table](https://uelectronics.com/wp-content/uploads/2026/01/SX1278-Datasheet.pdf#page=95) gives progressively less gain for G2 through G6. The high-band boost setting does not apply at 162 MHz. A controlled trial at G2 (6 dB lower) could check for overload on the external feed.
+**Gain.** Both runs used manual G1, the highest documented LNA gain, with automatic gain disabled. The [SX1278 register table](https://uelectronics.com/wp-content/uploads/2026/01/SX1278-Datasheet.pdf#page=95) gives progressively less gain for G2 through G6. The high-band boost setting does not apply at 162 MHz. A later [lower-gain test](experiments.md#gain-and-bandwidth) yielded 10 messages at G2 and 16 at G1 in separate 90-second windows.
 
 **What would separate the causes?** Replay the same samples to isolate decoder changes. Compare receivers simultaneously on a common antenna through a suitable 50 Ω splitter, exchange splitter ports and repeat on each channel. Compare an XL1278 and a known VHF front end with the same decoder settings. Measuring sensitivity under controlled conditions is the way to quantify a matching loss. The [two labels on this module](parts.md#which-radio-variant) alone cannot do that.
 
@@ -81,7 +83,7 @@ With the dial at nominal, the first highlighted burst was strong but DIO2 stayed
 | A, map above | 600 s | +2,990 Hz | 88 | 88 | 370 |
 | B, map above | 600 s | +3,020 Hz | 45 | 45 | 322 |
 
-The shorter measurements used development firmware. All five recordings used the 10.4 kHz single-sided setting, and offline replay of their 110,592,000 samples with the public decoder recovered the same 154 payloads in order. A later automatic run settled at +3,038 Hz. Leave automatic tuning on for a new module. The right offset can vary with crystal and temperature.
+The shorter measurements used development firmware. All five recordings used the 10.4 kHz single-sided setting, and offline replay of their 110,592,000 samples with the original five-filter decoder recovered the same 154 payloads in order. A later automatic run settled at +3,038 Hz. Leave automatic tuning on for a new module. The right offset can vary with crystal and temperature.
 
 ## AIS-catcher input tests
 

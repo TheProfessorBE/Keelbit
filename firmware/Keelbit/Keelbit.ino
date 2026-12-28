@@ -60,7 +60,7 @@ static uint32_t previousPoll=0,previousGood=0;
 static Preferences prefs;
 static WiFiUDP udp;
 static i2s_chan_handle_t rx=nullptr;
-static ais::Receiver decoder;
+static ais::DiverseReceiver decoder;
 static QueueHandle_t messages,rawQueue;
 static bool streaming=false,enabled=false;
 static uint32_t previousTry=0,sent=0,netLoss=0,packetSeq=0;

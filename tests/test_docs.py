@@ -29,7 +29,7 @@ class TestDocs(unittest.TestCase):
 
     def test_figures(self):
         for stem in ('board','case-pair','case-exploded','reception','tuning','antennas',
-                     'b1-board','b1-case-pair','b1-case-exploded'):
+                     'b1-board','b1-case-pair','b1-case-exploded','compare-boards','compare-bare','decoder','radio-trials'):
             with (ROOT/'docs'/(stem+'.png')).open('rb') as f:
                 self.assertEqual(f.read(8), b'\x89PNG\r\n\x1a\n')
                 while True:
@@ -40,6 +40,38 @@ class TestDocs(unittest.TestCase):
                         self.assertGreaterEqual(int.from_bytes(data[:4],'big'),1200)
                     if kind == b'IEND':
                         break
+
+    def test_receiver_trials(self):
+        def read(name):
+            with (ROOT/'docs'/(name+'.csv')).open(encoding='utf-8',newline='') as fp:
+                return list(csv.DictReader(fp))
+        minute=read('decoder-minutes')
+        for tag,base,extra in [('A_paired',88,6),('B_paired',45,9),('A_external',82,5),('A_wire',80,5)]:
+            data=[r for r in minute if r['window']==tag]
+            self.assertEqual(sum(int(r['seconds']) for r in data),600 if tag.endswith('paired') else 537)
+            self.assertEqual(sum(int(r['baseline']) for r in data),base)
+            self.assertEqual(sum(int(r['enhanced']) for r in data),base+extra)
+            for r in data:
+                self.assertEqual(int(r['enhanced']),int(r['baseline'])+int(r['additional']))
+                self.assertEqual(int(r['additional']),sum(int(r[k]) for k in ('extra_base','extra_positions','extra_other')))
+        radio=read('radio-trials')
+        self.assertEqual(len(radio),19)
+        self.assertEqual(sum(int(r['seconds']) for r in radio),610)
+        for r in radio:
+            self.assertEqual(int(r['gaps']),0)
+            self.assertEqual(r['live_messages'],r[r['live_decoder']+'_replay'])
+        spi=read('spi-trials')
+        self.assertEqual(len(spi),6)
+        for ch,n,good in [('A',34,7),('B',26,9)]:
+            rows=[r for r in spi if r['channel']==ch]
+            self.assertEqual(sum(int(r['blocks']) for r in rows),n)
+            self.assertEqual(sum(int(r['valid']) for r in rows),good)
+        for r in spi:
+            self.assertEqual(int(r['overruns']),0)
+            self.assertEqual(r['valid'],r['independent_matches'])
+            self.assertEqual(int(r['valid']),sum(int(r[k]) for k in ('type_1','type_3','type_4')))
+            counts=('valid','no_open','no_close','invalid_length','stuffing','bad_fcs')
+            self.assertEqual(sum(int(r[k]) for k in counts),int(r['blocks']))
 
     def test_antennas(self):
         with (ROOT/'docs'/'antennas.csv').open(encoding='utf-8', newline='') as f:

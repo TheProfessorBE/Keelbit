@@ -6,9 +6,9 @@ Keelbit is an open-source, single-channel AIS receiver for Wi-Fi and USB. **The 
 
 [Results](docs/results.md) · [Parts](docs/parts.md) · [A2 firmware](docs/firmware.md) · [Board files](#choose-a-board) · [Order options](hardware/panels)
 
-![Keelbit B1 closed and open, showing the XIAO ESP32C3, E22-170M22S radio and right-angle SMA](docs/b1-case-pair.png)
+![A2 on the left with its blue XL1278-SMT. B1 on the right with its shielded E22-170M22S.](docs/compare-boards.png)
 
-*B1 in CAD. Both designs have USB-C power, a separate Wi-Fi antenna and a right-angle SMA jack opposite USB. The case base fits either board.*
+*Same-scale CAD renders from the two KiCad projects. Both designs have USB-C power, a separate Wi-Fi antenna and a right-angle SMA jack opposite USB.*
 
 ## Choose a board
 
@@ -23,16 +23,20 @@ Keelbit is an open-source, single-channel AIS receiver for Wi-Fi and USB. **The 
 
 Use the ZIP matching your radio. Each contains one **58 × 36 mm** design, two layers, 1.6 mm FR-4, 1 oz copper. Order the bare boards separately for finished edges. [Optional paired layouts](hardware/panels) fit both on a single 58 × 74 mm piece. [A2](enclosure) and [B1](enclosure/B1) have printable parts, STEP models and exploded views.
 
+![Bare boards with identical controller pads and two different radio footprints](docs/compare-bare.png)
+
+*Bare boards at the same scale. The two rows of B1 radio pads and the three-pad antenna group distinguish it from A2.*
+
 <details>
-<summary>Compare the two layouts in KiCad</summary>
+<summary>See the angled board renders and the two cases</summary>
 
-**A2** uses a blue XL1278-SMT with a continuous data pin.
+| A2 · XL1278-SMT | B1 · E22-170M22S |
+|---|---|
+| ![A2 board](docs/board.png) | ![B1 board](docs/b1-board.png) |
+| ![A2 in the teal enclosure](docs/case-pair.png) | ![B1 in the blue enclosure](docs/b1-case-pair.png) |
+| ![A2 exploded view](docs/case-exploded.png) | ![B1 exploded view](docs/b1-case-exploded.png) |
 
-![A2 board and right-angle antenna jack](docs/board.png)
-
-**B1** uses the shielded Ebyte module with BUSY and DIO1. It requires different radio firmware.
-
-![B1 board and right-angle antenna jack](docs/b1-board.png)
+[Reproduce these renders](docs/board-views.md)
 
 </details>
 
@@ -50,6 +54,20 @@ A later [external antenna test](docs/results.md#wire-and-external-antenna) heard
 
 River geometry © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
+## What changed after recording?
+
+We saved the demodulator output before decoding. Replaying those **same samples** with a decoder that can follow narrower pulses kept all 133 original messages and recovered **15 more position reports**. Fourteen had a nearby position from the same vessel in the RTL-SDR reference data.
+
+![Additional CRC-valid messages in each minute. A rose from 88 to 94 and B from 45 to 54.](docs/decoder.png)
+
+On the external antenna, the highest gain and 10.4 kHz filter yielded 16 messages in 90 seconds. Reducing the gain or widening the filter yielded 10 each in separate 90-second windows. Traffic changed between runs, so these short tests support keeping the defaults for now.
+
+**Can the radio deliver AIS over SPI?** The wired SX1278 delivered 60 blocks in six short trials. The RP2040 decoded 16 valid messages from those blocks without sampling DIO2. A separate decoder verified all 16. The experiment gives us a reason to try B1's SX1262. Its receiver has yet to hear its first AIS frame.
+
+![Gain and filter measurements alongside six SPI packet trials on the SX1278](docs/radio-trials.png)
+
+[Full test notes](docs/experiments.md) · [Decoder counts](docs/decoder-minutes.csv) · [19 radio trials](docs/radio-trials.csv) · [Six SPI trials](docs/spi-trials.csv)
+
 ## A parts target under €15
 
 The low-cost version uses the XIAO's USB-C connector for power and a piece of wire for VHF. The radio and controller were listed together for **€10.36** on AliExpress. With a €1 PCB share and €0.30 allowance for passives and wire, the estimate is **€11.66 per receiver**. Shipping, cable, optional right-angle SMA jack and case are extra. The [shopping guide](docs/parts.md) includes the exact variants, European suppliers and Amazon links for Belgium, Germany, France, Spain and the US.
@@ -66,7 +84,7 @@ On A2 the trick is the SX1278's continuous FSK mode. The radio demodulates the s
 |---|---|
 | Tune | Select A at 161.975 MHz or B at 162.025 MHz. One radio covers one channel at a time. |
 | Sample | RP2040 PIO or ESP32C3 I2S captures 76,800 levels per second into DMA buffers. |
-| Decode | The same C++ code on both targets tries eight sample phases and five filter widths. It checks NRZI, HDLC bit stuffing and the AIS frame checksum, then removes duplicate decodes. |
+| Decode | The same C++ code on both targets tries eight sample phases, five majority filters and 13 alternatives for distorted pulses. It checks NRZI, HDLC bit stuffing and the AIS frame checksum, then removes duplicate decodes. |
 | Deliver | USB carries NMEA on both targets. The ESP32C3 adds UDP over 2.4 GHz Wi-Fi. The VHF radio stays in receive mode. |
 
 ### Why automatic tuning matters

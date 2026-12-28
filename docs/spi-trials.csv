@@ -1,0 +1,7 @@
+trial,channel,offset_hz,bandwidth_khz,elapsed_ms,blocks,valid,type_1,type_3,type_4,no_open,no_close,invalid_length,stuffing,bad_fcs,overruns,independent_matches
+1,A,2850,10.417,20086,10,2,2,0,0,4,2,1,1,0,0,2
+2,B,2850,10.417,20071,10,2,1,0,1,4,1,2,1,0,0,2
+3,B,2850,7.813,20076,9,4,2,1,1,2,0,2,0,1,0,4
+4,A,2850,7.813,20025,12,2,2,0,0,4,0,4,1,1,0,2
+5,A,2850,10.417,20077,12,3,2,0,1,7,0,0,1,1,0,3
+6,B,2850,10.417,20038,7,3,3,0,0,1,0,2,0,1,0,3

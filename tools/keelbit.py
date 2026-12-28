@@ -164,13 +164,30 @@ def rp_capture(dev,path,seconds,trace=False):
     if trace:
         meta={'sample_rate':76800,'channel':before['ch'],'frequency_hz':int(before['hz']),
               'bandwidth':int(before['bw']),'seconds':seconds,'report_ms':reports,
-              'format':'xlraw-v1','record_bytes':8}
+              'format':'xlraw-v1','record_bytes':8,
+              'gain':int(before.get('gain',1)),'bit_sync':bool(int(before.get('sync',0)))}
         with info.open('x',encoding='utf-8') as f:
             json.dump(meta,f,indent=2)
             f.write('\n')
     with path.open('xb') as f:
         f.write(buf)
     print(blocks*768,'samples',path)
+
+
+def tune_command(channel, offset, bw, rp, *, bit_sync=False, gain=1, fifo=False):
+    """Use only the bounded receive commands understood by the attached target."""
+    if channel not in ('A','B') or abs(offset)>8000 or bw not in (5,6,8,10,12,16,21):
+        raise ValueError('Check the channel, offset and bandwidth')
+    if gain not in range(1,7):
+        raise ValueError('Use G1 through G6')
+    if (fifo or bit_sync or gain!=1) and not rp:
+        raise ValueError('--fifo, --bit-sync and manual gain require an RP2040')
+    if fifo and (bit_sync or gain!=1):
+        raise ValueError('Packet mode already uses hardware sync and G1')
+    settings=f'{channel} {offset} {bw}'
+    if fifo:return 'FIFO '+settings
+    if bit_sync or gain!=1:return f'L {settings} {int(bit_sync)} {gain}'
+    return 'TUNE '+settings
 
 
 def main():
@@ -187,7 +204,10 @@ def main():
     wifi.add_argument('--udp-port',default=10110,type=int)
     auto=sub.add_parser('auto');auto.add_argument('channel',choices='AB')
     tune=sub.add_parser('tune');tune.add_argument('channel',choices='AB')
-    tune.add_argument('offset',type=int);tune.add_argument('--bw',type=int,choices=[10,12,16,21],default=10)
+    tune.add_argument('offset',type=int);tune.add_argument('--bw',type=int,choices=[5,6,8,10,12,16,21],default=10)
+    tune.add_argument('--gain',type=int,choices=range(1,7),default=1,help='RP2040 bench LNA gain, 1 is highest')
+    tune.add_argument('--bit-sync',action='store_true',help='RP2040 bench hardware clock recovery')
+    tune.add_argument('--fifo',action='store_true',help='RP2040 experimental SX1278 SPI packet mode')
     rec=sub.add_parser('record')
     rec.add_argument('path',type=Path);rec.add_argument('--seconds',default=10,type=int)
     rec.add_argument('--trace',action='store_true',help='RP2040 only. Include telemetry in a .xlraw file')
@@ -217,13 +237,20 @@ def main():
         if action=='record':
             if not rp and args.seconds>300:p.error('ESP32-C3 recordings are limited to 300 seconds')
             if not rp and args.trace:p.error('--trace requires an RP2040')
+            if rp and b'fifo=1' in status.split(b','):
+                p.error('Raw recording requires DIO2 mode. Use auto A or auto B first.')
             if rp:rp_capture(dev,args.path,args.seconds,trace=args.trace)
             else:capture(dev,args.path,args.seconds)
             return
         if action=='wifi':
             cmd=network(args.ssid,getpass('Wi-Fi password: '),args.destination,args.udp_port)
         elif action=='auto':cmd='AUTO '+args.channel
-        elif action=='tune':cmd=f'TUNE {args.channel} {args.offset} {args.bw}'
+        elif action=='tune':
+            try:
+                cmd=tune_command(args.channel,args.offset,args.bw,rp,
+                                 bit_sync=args.bit_sync,gain=args.gain,fifo=args.fifo)
+            except ValueError as exc:
+                p.error(str(exc))
         else:cmd=action.upper()
         print(request(dev,cmd,b'XL1,' if rp else b'OK ').decode())
 

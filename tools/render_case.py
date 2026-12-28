@@ -14,7 +14,8 @@ pcb_file = Path(args[0]).resolve()
 mode = args[1] if len(args) > 1 else 'closed'
 draft = 'draft' in args
 b1 = 'b1' in args
-assert mode in ('closed', 'exploded', 'pair')
+compare = mode in ('boards', 'bare')
+assert compare or mode in ('closed', 'exploded', 'pair')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 sc.unit_settings.system = 'METRIC'
@@ -102,9 +103,9 @@ def printed(name, mat, loc, lid=False):
     bevel(ob, .048, 3)
     return ob
 
-def populate(dx, dy, dz):
+def populate(dx, dy, dz, source=pcb_file):
     bpy.ops.object.select_all(action='DESELECT')
-    bpy.ops.import_scene.gltf(filepath=str(pcb_file), import_pack_images=False)
+    bpy.ops.import_scene.gltf(filepath=str(source), import_pack_images=False)
     objects = list(bpy.context.selected_objects)
     bpy.context.view_layer.update()
     offset = Matrix.Translation((dx, dy, dz-1.595))
@@ -124,6 +125,9 @@ def populate(dx, dy, dz):
     vertices = [ob.matrix_world @ Vector(v) for ob in objects if ob.type=='MESH' for v in ob.bound_box]
     bounds = [(min(v[k] for v in vertices),max(v[k] for v in vertices)) for k in range(3)]
     print('Assembly',bounds,flush=True)
+    if mode=='bare':
+        assert abs(bounds[0][1] - dx - 58.0) < .1
+        return
     assert abs(bounds[0][1] - dx - 65.3) < .05 and abs(bounds[2][1] - dz - 9.50) < .05
 
 def cap(x,y,z):
@@ -155,13 +159,39 @@ def assembly(dx=0, dy=0, opened=False, exploded=False):
                     cap(dx+x,dy+y,13.285)
     populate(dx,dy,17 if exploded else 0)
 
-if mode == 'pair':
+if compare:
+    # Two real board exports in one orthographic shot, with identical orientation.
+    indigo = material('Ink', (.008,.025,.065), .92)
+    sea = material('Accent', (.001,.057,.071), .95)
+    def caption(s,x,y,size,mat):
+        font=bpy.data.curves.new('Caption',type='FONT')
+        bold=Path('C:/Windows/Fonts/arialbd.ttf')
+        if bold.exists():
+            font.font=bpy.data.fonts.load(str(bold),check_existing=True)
+        font.body=s
+        font.align_x='CENTER'
+        font.align_y='CENTER'
+        font.size=size*1.14
+        font.space_character=1.05
+        ob=bpy.data.objects.new('Caption',font)
+        sc.collection.objects.link(ob)
+        ob.location=(x,y,-3.499 if mode=='boards' else -1.69)
+        ob.data.materials.append(mat)
+    for dx,src,title,desc in [
+        (-38.3,pcb_file, 'A2     /     XL1278-SMT', 'SX1278     +     CONTINUOUS FSK'),
+        (38.3,Path(args[2]).resolve(), 'B1     /     E22-170M22S', 'SX1262     +     SPI PACKETS')]:
+        populate(dx,0,0,src)
+        at=dx+(29 if mode=='bare' else 31.8)
+        caption(title,at,9.4,4.0,indigo)
+        caption(desc,at,-40.2,2.55,sea)
+    ground=material('Pale blue',(.78,.843,.877),.95)
+elif mode == 'pair':
     assembly(-39,1)
     assembly(36,-1,opened=True)
 else:
     assembly(exploded=mode=='exploded')
 
-bpy.ops.mesh.primitive_plane_add(size=2000,location=(29,-16,-7.61))
+bpy.ops.mesh.primitive_plane_add(size=2000,location=(29,-16,(-3.515 if mode=='boards' else -1.71) if compare else -7.61))
 bpy.context.object.data.materials.append(ground)
 def aim(ob,at):
     ob.rotation_euler = (Vector(at)-ob.location).to_track_quat('-Z','Y').to_euler()
@@ -181,6 +211,8 @@ softbox((-65,-9,16),44,26000,(.78,.926,1))
 if mode=='pair':
     softbox((105,-80,80),65,56000,(1,.948,.91))
 views = {
+    'boards': ((31.8,-86,186),(31.8,-15.5,-3.47),158,2200,800),
+    'bare': ((29,-15.5,184),(29,-15.5,-1.62),155,2200,825),
     'closed': ((85,-100,95),(31,-16,3),93,1650,1140),
     'pair': ((70,-150,161),(30,-16,3.8),174,1900,905),
     'exploded': ((104,-122,89),(31,-16,21),106,1320,1330)
@@ -194,4 +226,5 @@ cam.data.ortho_scale=width
 cam.data.clip_end=1600
 aim(cam,focus)
 sc.render.filepath = str(pcb_file.parent/(mode+'.png') if draft else root/'docs'/(('b1-' if b1 else '')+'case-'+mode+'.png'))
+if compare and not draft:sc.render.filepath=str(root/'docs'/('compare-'+mode+'.png'))
 bpy.ops.render.render(write_still=True)

@@ -53,9 +53,14 @@ struct SpiRadio {
 static SpiRadio spiDev;
 static xl::Radio<SpiRadio> radio(spiDev);
 static xl::Settings setting;
-static ais::Receiver decoder;
+static ais::DiverseReceiver decoder;
+static uint32_t prevExtra=0;
+// Average decoder time over the most recent 2,400 DMA words, in permille
+// of one core. Excludes radio telemetry and includes packet delivery.
+static uint32_t cpuUs=0, cpuWords=0, decoderPermille=0;
 static kb::Tuner tuner;
 static bool automatic=true;
+static bool bitSync=false; // RP2040 bench comparison only
 static unsigned prevValid=0;
 static PIO const engine=pio0;
 static uint sm,codePos,dmaCh;
@@ -67,6 +72,8 @@ alignas(1u<<RING_BITS) static uint32_t samples[WORDS];
 static uint32_t used=0,overruns=0,rssiAt=0,startedAt=0;
 static uint32_t rssiSum=0,rssiN=0,rssiPeak=255;
 static bool running=false;
+static bool fifoMode=false,fifoActive=false,logFifo=false;
+static uint32_t fifoAt=0,fifoBlocks=0;
 // T1 enables 10 ms reports for offline analysis on USB. DIO2 words are
 // chronological and lossless. RSSI and FEI refer to the end of each word.
 // A late flag advises the host if DMA had already queued subsequent words.
@@ -111,14 +118,20 @@ static void initInput(){
 static void stopInput(){
   tracing=false;inBatch=0;
   pio_sm_set_enabled(engine,sm,false);
-  if(running)dma_channel_abort(dmaCh);
+  if(running && !fifoActive)dma_channel_abort(dmaCh);
+  logFifo=false;fifoActive=false;
   running=false;
   pio_sm_clear_fifos(engine,sm);
   pio_sm_restart(engine,sm);
 }
 static void startInput(){
   decoder.reset(packet);
+  cpuUs=cpuWords=decoderPermille=0;
   used=rssiN=rssiSum=0;rssiPeak=255;
+  fifoActive=fifoMode;fifoBlocks=0;
+  if(fifoActive){
+    startedAt=millis();fifoAt=rssiAt=micros();running=true;return;
+  }
   auto cfg=dma_channel_get_default_config(dmaCh);
   channel_config_set_read_increment(&cfg,false);
   channel_config_set_write_increment(&cfg,true);
@@ -131,9 +144,9 @@ static void startInput(){
   running=true;
 }
 static void restart(){
-  stopInput();decoder.reset(packet);overruns=0;
+  stopInput();decoder.reset(packet);overruns=prevExtra=0;
   used=rssiN=rssiSum=0;rssiPeak=255;
-  if(radio.start(setting))startInput();
+  if(radio.start(setting,bitSync,fifoMode))startInput();
 }
 static void drainDma(){
   const uint32_t left=dma_channel_hw_addr(dmaCh)->transfer_count;
@@ -145,26 +158,62 @@ static void drainDma(){
   while(used<end) {
     uint32_t w=samples[used&(WORDS-1)];
     if(tracing && Serial)traceWord(w,used,end-used-1);
+    const uint32_t t=micros();
     decoder.word(w);
+    cpuUs+=micros()-t;
+    if(++cpuWords==2400){
+      decoderPermille=cpuUs/1000;
+      cpuWords=cpuUs=0;
+    }
     ++used;
   }
 }
+static void drainPacket(){
+  const uint32_t t=micros();
+  if(t-fifoAt<250)return;
+  fifoAt=t;
+  const uint8_t flags=radio.read(0x3f);
+  if(flags&0x10){
+    ++overruns;
+    spiDev.write(0x3f,0x10); // clear FIFO and overrun
+    spiDev.write(0x0d,0x40); // manually restart without retuning
+    return;
+  }
+  if(!(flags&4))return; // PayloadReady
+  uint8_t bytes[ais::FIFO_BYTES];
+  for(auto& b:bytes)b=radio.read(0);
+  ++fifoBlocks;
+  auto& v=decoder.dec[0];
+  unsigned endBit=0;
+  const bool valid=ais::unpackFifo(bytes,sizeof bytes,v,endBit);
+  if(logFifo && Serial){
+    char hex[2*ais::FIFO_BYTES+1];
+    const char* digits="0123456789ABCDEF";
+    char* pos=hex;
+    for(uint8_t b:bytes){*pos++=digits[b>>4];*pos++=digits[b&15];}
+    *pos=0;
+    Serial.printf("F,%lu,%lu,%u,%s\n",(unsigned long)fifoBlocks,
+      (unsigned long)(millis()-startedAt),unsigned(valid),hex);
+  }
+  if(valid){++decoder.good;packet(v.last,v.lastN);}
+}
 static void pollInput(){
   if(!running)return;
-  drainDma();
+  if(fifoActive)drainPacket();else drainDma();
   uint32_t t=micros();
   if(t-rssiAt>=910){
     rssiAt=t;
     uint8_t r=radio.read(0x11);
     if(rssiN<4000000){rssiSum+=r;rssiN++;}
     if(r<rssiPeak)rssiPeak=r;
-    if(automatic && !tracing){
+    if(automatic && !tracing && !fifoActive){
       int next;
       if(tuner.update(t,r,spiDev.fei(),setting.offset,next)){
         prevValid+=decoder.good;
+        prevExtra+=decoder.extra;
         setting.offset=next;
         stopInput();
-        if(radio.start(setting))startInput();
+        if(radio.start(setting,bitSync,fifoMode))startInput();
       }
     }
   }
@@ -175,43 +224,46 @@ static void status(){
   // Diagnostics share CDC with standard !AIVDM lines. RSSI is reported
   // in positive half-dB counts (RSSI in dBm = -count / 2).
   Serial.printf("XL1,state=%s,id=%02X,op=%02X,irq=%02X,reg=%02X,boot_irq=%02X,auto=%u,observations=%lu,estimate=%d,adjustments=%lu,"
-                "ch=%c,hz=%lu,bw=%u,sync=%u,gain=%u,fifo=%u,ms=%lu,words=%lu,high=%lu,"
-                "edges=%lu,flags=%lu,checked=%lu,valid=%lu,gaps=%lu,rssi=%lu,peak=%lu\n",
+                "ch=%c,hz=%lu,bw=%u,sync=%u,gain=%u,fifo=%u,packets=%lu,ms=%lu,words=%lu,high=%lu,"
+                "edges=%lu,flags=%lu,checked=%lu,valid=%lu,extra=%lu,dec_permille=%lu,gaps=%lu,rssi=%lu,peak=%lu\n",
     radio.error,(unsigned)id,(unsigned)op,(unsigned)irq,(unsigned)radio.failAddr,(unsigned)radio.irq,(unsigned)automatic,(unsigned long)tuner.accepted,tuner.estimate,(unsigned long)tuner.adjustments,
-    setting.channel,(unsigned long)setting.hz(),setting.bandwidth,0u,setting.gain,0u,
+    setting.channel,(unsigned long)setting.hz(),setting.bandwidth,unsigned(bitSync||fifoActive),setting.gain,unsigned(fifoActive),(unsigned long)fifoBlocks,
     (unsigned long)(running?millis()-startedAt:0),(unsigned long)used,(unsigned long)decoder.dec[0].highs,
     (unsigned long)decoder.dec[0].edges,(unsigned long)decoder.dec[0].flagCandidates,(unsigned long)decoder.dec[0].checks,
-    (unsigned long)(decoder.good+prevValid),(unsigned long)overruns,(unsigned long)(rssiN?rssiSum/rssiN:0),
+    (unsigned long)(decoder.good+prevValid),(unsigned long)(decoder.extra+prevExtra),
+    (unsigned long)decoderPermille,(unsigned long)overruns,(unsigned long)(rssiN?rssiSum/rssiN:0),
     (unsigned long)(rssiN?rssiPeak:0));
   rssiSum=rssiN=0;rssiPeak=255;
 }
 static void command(char* s){
   if(!strcmp(s,"T0")){tracing=false;inBatch=0;status();return;}
-  if(!strcmp(s,"T1") && running){
+  if(!strcmp(s,"F1") && fifoActive){logFifo=true;status();return;}
+  if(!strcmp(s,"F0")){logFifo=false;status();return;}
+  if(!strcmp(s,"T1") && running && !fifoActive){
     inBatch=0;tracing=true;status();return;
   }
   if(!strcmp(s,"I")||!strcmp(s,"STATUS")){status();return;}
   if(!strcmp(s,"S")){stopInput();radio.stop();status();return;}
   if(!strcmp(s,"R")){prevValid=0;tuner.reset();restart();status();return;}
   if(!strcmp(s,"AUTO A")||!strcmp(s,"AUTO B")){
-    automatic=true;prevValid=0;tuner.reset();setting=xl::Settings{};setting.channel=s[5];
+    fifoMode=bitSync=false;automatic=true;prevValid=0;tuner.reset();setting=xl::Settings{};setting.channel=s[5];
     restart();status();return;
   }
-  if(!strncmp(s,"TUNE ",5)){
+  if(!strncmp(s,"TUNE ",5)||!strncmp(s,"FIFO ",5)){
     xl::Settings next;
     if(kb::tune(s+5,next)){
-      prevValid=0;tuner.reset();automatic=false;setting=next;restart();status();return;
+      fifoMode=s[0]=='F';bitSync=false;prevValid=0;tuner.reset();automatic=false;setting=next;restart();status();return;
     }
   }
   // Whole configuration is applied atomically. No arbitrary register writes.
   int offset=0;unsigned bw=0,sync=0,gain=0;
   char ch=0,extra=0;
-  if(s[0]=='L' && s[1]==' ' && sscanf(s+2,"%c %d %u %u %u %c",&ch,&offset,&bw,&sync,&gain,&extra)==5 && sync==0) {
+  if(s[0]=='L' && s[1]==' ' && sscanf(s+2,"%c %d %u %u %u %c",&ch,&offset,&bw,&sync,&gain,&extra)==5 && sync<=1) {
     xl::Settings next;
     next.channel=ch;next.offset=offset;next.bandwidth=bw;next.gain=gain;
-    if(next.valid()){prevValid=0;tuner.reset();automatic=false;setting=next;restart();status();return;}
+    if(next.valid()){fifoMode=false;bitSync=sync!=0;prevValid=0;tuner.reset();automatic=false;setting=next;restart();status();return;}
   }
-  if(Serial)Serial.println("ERR,commands I | T0 | T1 | R | S | AUTO A | AUTO B | TUNE A 3000 10 | L A 0 10 0 1");
+  if(Serial)Serial.println("ERR,commands I | T0 | T1 | R | S | AUTO A | AUTO B | TUNE A 3000 10 | FIFO A 3000 10 | L A 0 10 0 1");
 }
 void setup(){
   pinMode(D0,INPUT);pinMode(D1,INPUT); // prior antenna bridge stays passive
@@ -222,7 +274,7 @@ void setup(){
 void loop(){
   pollInput();
   static char cmd[48];static unsigned length=0;static bool skip=false;
-  if(!Serial){length=0;skip=false;tracing=false;inBatch=0;return;}
+  if(!Serial){length=0;skip=false;logFifo=tracing=false;inBatch=0;return;}
   while(Serial.available()){
     int v=Serial.read();
     if(v<0)break;

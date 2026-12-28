@@ -10,8 +10,7 @@ import tempfile
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
-def build(path):
-    src=ROOT/'tests/native.cpp'
+def build(path, src=ROOT/'tests/native.cpp'):
     if os.environ.get('CXX') or shutil.which('g++') or shutil.which('clang++'):
         cxx=os.environ.get('CXX') or shutil.which('g++') or shutil.which('clang++')
         cmd=[cxx,'-std=c++17','-Wall','-Wextra','-O2',str(src),'-o',str(path)]

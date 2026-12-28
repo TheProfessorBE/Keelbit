@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdint>
+#include <cstdlib>
 #include "../firmware/libraries/KeelbitCore/src/KeelbitCore.h"
 
 struct Mock {
@@ -35,10 +36,14 @@ static void testRadio(){
   m.lock=true;m.cal=false;assert(!rf.start(a));assert(!strcmp(rf.error,"IMAGECAL"));
   m.cal=true;
   for(char ch='A';ch<='B';ch++){
-    for(unsigned b: {10u,12u,16u,21u}){
+    for(unsigned b: {5u,6u,8u,10u,12u,16u,21u}){
       a.channel=ch;a.bandwidth=b;
       assert(rf.start(a));assert(m.reg[1]==0x0d && !m.reg[0x31] && !m.reg[0x0d]);
-      assert(!(m.reg[0x14]&0x20));
+      assert(m.reg[0x14]==0x08 && m.reg[0x0c]==0x20);
+      unsigned mant=16+4*((m.reg[0x12]>>3)&3);
+      unsigned bw=32000000u/(mant<<(2+(m.reg[0x12]&7)));
+      assert(m.reg[0x12]==m.reg[0x13] && mant<=24 && 9600<2*bw);
+      assert(std::abs(int(1000*b)-int(bw))<=500);
       uint32_t f=((unsigned)m.reg[6]<<16)|((unsigned)m.reg[7]<<8)|m.reg[8];
       double d=f*32000000.0/524288.0-(ch=='A'?161975000:162025000);
       assert(d>-31 && d<31);
@@ -46,7 +51,17 @@ static void testRadio(){
       rf.stop();assert(m.reg[1]==9);
     }
   }
+  assert(rf.start(a,false,true));
+  assert(m.reg[0x31]==0x40 && m.reg[0x30]==0 && m.reg[0x32]==28);
+  assert(m.reg[0x14]==0x28 && m.reg[0x1f]==0x0a && m.reg[0x27]==0x51);
+  assert(m.reg[0x28]==0xcc && m.reg[0x29]==0xcc && m.reg[1]==0x0d);
+  assert(rf.start(a) && !m.reg[0x31] && !m.reg[0x27]);
   a.channel='X';assert(!rf.start(a));a.channel='A';
+  a.bandwidth=4;assert(!rf.start(a));
+  a.bandwidth=8;a.gain=2;
+  assert(rf.start(a,true) && m.reg[0x14]==0x28 && m.reg[0x0c]==0x40);
+  assert(rf.start(a) && m.reg[0x14]==0x08);
+  a.gain=1;
   a.offset=8001;assert(!rf.start(a));a.offset=-8000;assert(rf.start(a));
   a.gain=0;assert(!rf.start(a));
   assert(ais::crc((const uint8_t*)"123456789",9)==0x6f91);
@@ -91,16 +106,34 @@ static void testTuner(){
     assert(!t.update(i*1000,i%80<25?170:215,int16_t(i%2?34:66),0,next));
   assert(t.accepted>=3 && !t.adjustments);
 }
+static void testDiscontinuity(){
+  ais::DiverseReceiver d;
+  d.reset(nullptr);
+  d.samples=0xfffffff0u;
+  d.pendingN=21;d.pendingAt=d.samples;d.conflict=false;
+  memset(d.pending,1,sizeof d.pending);
+  d.word(0);
+  assert(d.good==1 && d.extra==1 && d.samples==16);
+  d.active[0]=1;d.pendingN=20;d.dec[0].lanes[0].active=true;
+  d.discontinuity();d.flush();
+  assert(d.samples==16 && d.good==1 && d.extra==1 && !d.lastN);
+  assert(!d.active[0] && !d.dec[0].lanes[0].active && !d.warmup);
+  unsigned end=0;
+  uint8_t bytes[ais::FIFO_BYTES]={};
+  assert(!ais::unpackFifo(bytes,27,d.verifier,end));
+  assert(!ais::unpackFifo(bytes,28,d.verifier,end));
+  assert(!ais::unpackFifo(bytes,29,d.verifier,end));
+}
 static unsigned seq=0;
 static char ch='A';
 static void printLine(const char* line){puts(line);}
 static void hit(const uint8_t* d,unsigned n){ais::nmea(d,n,ch,seq++,printLine);}
 int main(int argc,char** argv){
-  testRadio();testTuner();
+  testRadio();testTuner();testDiscontinuity();
   if(argc<2){puts("PASS radio, tuner, I2S, protocol and CRC");return 0;}
   FILE* f=fopen(argv[1],"rb");assert(f);
   if(argc>=3){ch=argv[2][0];assert(ch=='A'||ch=='B');}
-  ais::Receiver d;d.reset(hit);
+  ais::DiverseReceiver d;d.reset(hit);
   if(argc==4 && !strcmp(argv[3],"trace")){
     uint8_t rec[8];
     while(fread(rec,1,sizeof rec,f)==sizeof rec){
@@ -116,7 +149,7 @@ int main(int argc,char** argv){
     int b;
     while((b=fgetc(f))!=EOF)d.byte(uint8_t(b));
   }
-  fclose(f);
+  d.flush();fclose(f);
   fprintf(stderr,"%u raw samples, %u unique frames\n",d.samples,d.good);
   return 0;
 }

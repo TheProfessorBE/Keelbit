@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include "AisFifo.h"
 
 // RegOpMode is restricted to FSK receive, standby or sleep. No packet
 // sequencer, frequency input from the wire, PA enable or TX mode is used.
@@ -11,13 +12,24 @@ struct Settings {
   unsigned bandwidth=10, gain=1;
   bool valid()const {
     return (channel=='A'||channel=='B') && offset>=-8000 && offset<=8000 &&
-        (bandwidth==10 || bandwidth==12 || bandwidth==16 || bandwidth==21) &&
+        (bandwidth==5 || bandwidth==6 || bandwidth==8 ||
+         bandwidth==10 || bandwidth==12 || bandwidth==16 || bandwidth==21) &&
         gain>=1 && gain<=6;
   }
   uint32_t hz()const {return (channel=='A'?161975000:162025000)+offset;}
   uint32_t frf()const {return uint32_t((uint64_t(hz())*524288+16000000)/32000000);}
   uint8_t bw()const {
-    return bandwidth==10?0x15:bandwidth==12?0x0d:bandwidth==16?0x05:0x14;
+    // SX127x data sheet table 40, 32 MHz reference, one-sided FSK bandwidth.
+    // 5, 6 and 8 select 5.208, 6.250 and 7.813 kHz after acquisition.
+    switch(bandwidth){
+      case 5: return 0x16;
+      case 6: return 0x0e;
+      case 8: return 0x06;
+      case 10: return 0x15;
+      case 12: return 0x0d;
+      case 16: return 0x05;
+      default: return 0x14; // 20.833 kHz, checked in valid()
+    }
   }
 };
 
@@ -45,7 +57,7 @@ template<class Bus> struct Radio {
     if(identified && !mode(STANDBY)){error="STANDBY";return;}
     error="IDLE";
   }
-  bool start(const Settings& s) {
+  bool start(const Settings& s, bool bitSync=false, bool fixedPacket=false) {
     if(!s.valid())return fail("SETTINGS");
     ready=identified=false;
     failAddr=irq=op=0;
@@ -68,9 +80,12 @@ template<class Bus> struct Radio {
       {0x09,0}, // put PA configuration at minimum for image calibration
       {0x0d,0}, // manual LNA, no AFC or trigger
       {0x0e,2},{0x12,s.bw()},{0x13,s.bw()},
-      {0x31,0}, // continuous FSK
-      {0x14,0x08}, // raw DIO2, no bit synchronizer
-      {0x1f,0x0a},{0x27,0}, // disable hardware preamble and sync, auto-restart off
+      {0x31,uint8_t(fixedPacket?0x40:0)}, // fixed length or continuous FSK
+      {0x32,ais::FIFO_BYTES}, // ignored in continuous mode
+      {0x14,uint8_t((bitSync||fixedPacket)?0x28:0x08)}, // DIO2, optional hardware clock recovery
+      {0x1f,0x0a}, // no 0x55 preamble detector
+      {0x27,uint8_t(fixedPacket?0x51:0)}, // restart at same frequency, 2-byte sync
+      {0x28,uint8_t(ais::FIFO_SYNC>>8)},{0x29,uint8_t(ais::FIFO_SYNC&0xff)},
       {0x30,0}, // no packet coding, no automatic CRC
       {0x40,0},{0x41,0} // DIO2 DATA
     };
